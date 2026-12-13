@@ -8,6 +8,11 @@ private val coverPath = Regex("/(vi|vi_webp)/([A-Za-z0-9_-]{11})/(default|mqdefa
 internal fun artworkDecodeDimension(targetPx: Int): Int =
     ((targetPx.coerceIn(64, 1600) + 63) / 64 * 64).coerceAtMost(1600)
 
+// Avoid requesting a second, HD cover just to display a small grid cell.
+// Only the ES5 Home grid opts in. Original and fallback URLs stay unchanged.
+internal fun thumbnailDimension(targetPx: Int, homeGrid: Boolean): Int =
+    artworkDecodeDimension(if (homeGrid) minOf(320, targetPx) else targetPx)
+
 internal fun artworkSources(url: String?, targetPx: Int): List<String> {
     if (url.isNullOrBlank()) return emptyList()
     if (targetPx <= 320) return listOf(url)

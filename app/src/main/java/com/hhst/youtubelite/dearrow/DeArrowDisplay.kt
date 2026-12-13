@@ -21,10 +21,10 @@ fun rememberDeArrowTitle(videoId: String?, original: String): String {
     if (videoId.isNullOrBlank()) return original
     val service = remember { get<DeArrowService>(DeArrowService::class.java) }
     val enabled by service.titlesEnabled.collectAsState()
+    if (!enabled) return original
     var replaced by remember(videoId, original) { mutableStateOf<String?>(null) }
     LaunchedEffect(videoId, original, enabled) {
         replaced = null
-        if (!enabled) return@LaunchedEffect
         val branding = service.branding(videoId) ?: return@LaunchedEffect
         // The toggle may have flipped while the bucket was in flight.
         if (service.titlesEnabled.value) replaced = branding.title
@@ -37,10 +37,10 @@ fun rememberDeArrowArtwork(videoId: String?, original: String): String {
     if (videoId.isNullOrBlank()) return original
     val service = remember { get<DeArrowService>(DeArrowService::class.java) }
     val enabled by service.thumbnailsEnabled.collectAsState()
+    if (!enabled) return original
     var replaced by remember(videoId, original) { mutableStateOf<String?>(null) }
     LaunchedEffect(videoId, original, enabled) {
         replaced = null
-        if (!enabled) return@LaunchedEffect
         val branding = service.branding(videoId) ?: return@LaunchedEffect
         if (service.thumbnailsEnabled.value) replaced = deArrowThumbnailUrl(videoId, branding.thumbTime)
     }

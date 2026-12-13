@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +73,9 @@ private fun Avatar(asset: String, author: String, channelId: String, onAction: (
     Box(modifier.size(size).clip(CircleShape).clickable(role = Role.Button) {
         onAction(HomeAction.Navigate(HomeNavigationRequest.Channel(channelId)))
     }.testTag("channel-$channelId").semanticsLabel(stringResource(R.string.a11y_go_to_channel , author))) {
-        Artwork(asset, Modifier.fillMaxSize())
+        CompositionLocalProvider(com.hhst.youtubelite.ui.LocalHomeThumbnailPx provides 128) {
+            Artwork(asset, Modifier.fillMaxSize())
+        }
     }
 }
 

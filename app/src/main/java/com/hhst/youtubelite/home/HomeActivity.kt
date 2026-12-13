@@ -101,6 +101,9 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         if (::homeViewModel.isInitialized) return
         val sources = org.koin.java.KoinJavaComponent.getKoin().get<com.hhst.youtubelite.data.media.ContentRepositories>()
         val fixtures = com.hhst.youtubelite.data.media.ContentRepositories.fixtures(intent)
+        // Keep both speculative media paths idle on cronos. A real tap still uses
+        // the same watch/Shorts, account and recommendation repositories.
+        val skipPreload = fixtures || getSystemService(android.app.ActivityManager::class.java).isLowRamDevice
         enableEdgeToEdge(SystemBarStyle.light(Color.WHITE, Color.WHITE), SystemBarStyle.light(Color.WHITE, Color.WHITE))
         val scenario = if (fixtures) HomeScenario.parse(intent.getStringExtra(EXTRA_SCENARIO)) else HomeScenario.Loading
         homeViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
@@ -114,7 +117,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
                         { org.koin.java.KoinJavaComponent.getKoin()
                             .get<com.hhst.youtubelite.data.media.PlaybackWatchReporting>().anonymousReportSignal.value }
                     },
-                    warm = if (fixtures) {
+                    warm = if (skipPreload) {
                         {}
                     } else {
                         // Browsing time pays for the tap: capture the session and warm the head
@@ -129,8 +132,8 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         if (!fixtures) refreshHomeSession()
         if (fixtures && intent.hasExtra(EXTRA_SIGNED_IN)) homeViewModel.setSignedInPreview(intent.getBooleanExtra(EXTRA_SIGNED_IN, false))
         setAppContent {
-            LaunchedEffect(fixtures, lifecycle) {
-                if (fixtures) return@LaunchedEffect
+            LaunchedEffect(skipPreload, lifecycle) {
+                if (skipPreload) return@LaunchedEffect
                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     try {
                         homeViewModel.uiState.map { it.content is HomeContent.Feed && it.overlay == HomeOverlay.None }
@@ -170,7 +173,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(
                     if (fixtures || state.overlay != com.hhst.youtubelite.home.domain.HomeOverlay.Search) null else sources.suggestions,
                     state.query.trim()),
-                onWarmCandidate = if (fixtures) null else ::prewarmVideo,
+                onWarmCandidate = if (skipPreload) null else ::prewarmVideo,
                 postInteractions = if (fixtures) null else postCards.interactions())
         }
         if (savedInstanceState == null) receiveLink(intent)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,9 +30,12 @@ import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
 import com.hhst.youtubelite.core.YoutubeThumbnail
 import com.hhst.youtubelite.core.artworkSources
-import com.hhst.youtubelite.core.artworkDecodeDimension
+import com.hhst.youtubelite.core.thumbnailDimension
 import com.hhst.youtubelite.ui.design.LocalMotionScale
 import com.hhst.youtubelite.ui.design.motionDuration
+
+// The ES5 grid has known display slots. Zero uses the adaptive sizing path.
+internal val LocalHomeThumbnailPx = androidx.compose.runtime.staticCompositionLocalOf { 0 }
 
 @Composable
 fun YoutubeThumb(
@@ -43,13 +47,19 @@ fun YoutubeThumb(
     fallbackUrl: String? = null,
     placeholder: @Composable BoxScope.() -> Unit = {},
 ) {
-    BoxWithConstraints(modifier.background(placeholderColor), contentAlignment = Alignment.Center) {
-        val cacheVersion by YoutubeThumbnail.version.collectAsState()
-        // Size-aware decode: small slots (avatars) don't decode cover-sized bitmaps.
-        // Unbounded constraints (wrap-content) fall back to the full decode size.
-        val maxDim = with(LocalDensity.current) {
-            artworkDecodeDimension(maxOf(maxWidth, maxHeight).toPx().toInt().coerceAtLeast(128))
+    val slot = LocalHomeThumbnailPx.current
+    val homeGrid = slot > 0
+    @Composable fun BoxScope.Display(maxDim: Int) {
+        // A warm, fixed-size cell can paint directly from the exact primary
+        // cache key without a lifecycle observer, coroutine or fallback scan.
+        if (homeGrid) {
+            val cached = remember(url, maxDim) { YoutubeThumbnail.cached(url, maxDim) }
+            if (cached != null) {
+                Image(cached.asImageBitmap(), contentDescription, Modifier.fillMaxSize(), contentScale = contentScale)
+                return
+            }
         }
+        val cacheVersion by YoutubeThumbnail.version.collectAsState()
         val sources = remember(url, fallbackUrl, maxDim) {
             (artworkSources(url, maxDim) + artworkSources(fallbackUrl, maxDim)).distinct()
         }
@@ -59,17 +69,22 @@ fun YoutubeThumb(
         // Only an explicit source change starts a new visual identity.
         var bitmap by remember(url, fallbackUrl) {
             mutableStateOf(sources.firstNotNullOfOrNull { source ->
-                (YoutubeThumbnail.cached(source, maxDim) ?: YoutubeThumbnail.cachedForDisplay(source))
+                // A miss on the fixed-size grid should not scan every cached URL on the UI thread.
+                (YoutubeThumbnail.cached(source, maxDim) ?: if (homeGrid) null else YoutubeThumbnail.cachedForDisplay(source))
                     ?.takeIf { acceptable(source, it) }
             })
         }
         var resumeVersion by remember { mutableStateOf(0) }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         DisposableEffect(lifecycle) {
+            // Registration immediately replays ON_RESUME for visible cards.
+            // Only an actual return should cancel and restart a thumbnail job.
+            var registering = true
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) resumeVersion++
+                if (!registering && event == Lifecycle.Event.ON_RESUME) resumeVersion++
             }
             lifecycle.addObserver(observer)
+            registering = false
             onDispose { lifecycle.removeObserver(observer) }
         }
         LaunchedEffect(url, fallbackUrl, maxDim, cacheVersion, resumeVersion) {
@@ -91,7 +106,14 @@ fun YoutubeThumb(
                 delay(retryAfter)
             }
         }
-        key(url, fallbackUrl) {
+        if (homeGrid) {
+            val current = bitmap
+            if (current != null) {
+                Image(current.asImageBitmap(), contentDescription, Modifier.fillMaxSize(), contentScale = contentScale)
+            } else {
+                placeholder()
+            }
+        } else key(url, fallbackUrl) {
             Crossfade(bitmap, modifier = Modifier.fillMaxSize(),
                 animationSpec = tween(motionDuration(90, LocalMotionScale.current)), label = "Artwork") { bmp ->
                 if (bmp != null) {
@@ -105,6 +127,16 @@ fun YoutubeThumb(
                     placeholder()
                 }
             }
+        }
+    }
+    if (homeGrid) {
+        Box(modifier.background(placeholderColor), contentAlignment = Alignment.Center) {
+            Display(thumbnailDimension(slot, true))
+        }
+    } else {
+        BoxWithConstraints(modifier.background(placeholderColor), contentAlignment = Alignment.Center) {
+            val px = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).toPx().toInt().coerceAtLeast(128) }
+            Display(thumbnailDimension(px, false))
         }
     }
 }

@@ -4,6 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ArtworkSourcesTest {
+    @Test fun cronosHomeGridAvoidsHdUpgradeWithoutChangingOtherViews() {
+        val original = "https://i.ytimg.com/vi/GjjK6yD5I9I/mqdefault.jpg"
+        for (px in listOf(32, 128, 319, 320, 321, 480, 960, 2048)) {
+            assertEquals(minOf(320, artworkDecodeDimension(px)), thumbnailDimension(px, true))
+            assertEquals(artworkDecodeDimension(px), thumbnailDimension(px, false))
+            assertEquals(listOf(original), artworkSources(original, thumbnailDimension(px, true)))
+        }
+        assertEquals(2, artworkSources(original, thumbnailDimension(480, false)).size)
+    }
+
     @Test fun nearbyCardSizesShareADecodeWithoutLosingRequestedDetail() {
         assertEquals(artworkDecodeDimension(389), artworkDecodeDimension(391))
         for (target in 1..2000) {

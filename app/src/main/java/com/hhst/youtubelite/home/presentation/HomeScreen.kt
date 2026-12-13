@@ -121,7 +121,6 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
             val pullMotion = rememberPullRefreshState(userRefreshing,
                 enabled = state.overlay == HomeOverlay.None && state.content != HomeContent.Loading,
                 canPull = { feed == null || !grid.canScrollBackward }) { onAction(HomeAction.Refresh) }
-            val pull = pullMotion.offset
             val chromeConnection = remember(pullMotion) { object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                     if (source == NestedScrollSource.UserInput && available.y > 0f) chromeHidden = false
@@ -136,8 +135,8 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
             } }
             LaunchedEffect(grid, feed != null) {
                 if (feed == null) return@LaunchedEffect
-                snapshotFlow { grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset }.collect { current ->
-                    if (current.first == 0 && current.second == 0) chromeHidden = false
+                snapshotFlow { !grid.canScrollBackward }.collect { atTop ->
+                    if (atTop) chromeHidden = false
                 }
             }
             val nearEnd by remember(grid) { derivedStateOf {
@@ -157,11 +156,11 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().nestedScroll(chromeConnection)
                     .pullRefreshGesture(pullMotion)) {
                     when (val content = state.content) {
-                        is HomeContent.Empty -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull }) {
+                        is HomeContent.Empty -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullMotion.offset }) {
                             EmptyHome(content, showTools = !searchOpen && !catalogMode, wide = width >= 528,
                                 onAction = onAction, showMessage = !catalogMode)
                         }
-                        HomeContent.Failed -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull }) {
+                        HomeContent.Failed -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullMotion.offset }) {
                             if (state.verification != null) VerificationCard(
                                 state.verification,
                                 onVerify = { onAction(HomeAction.Navigate(HomeNavigationRequest.OpenVerification(state.verification!!.challengeUrl))) },
@@ -179,7 +178,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                         }
                         is HomeContent.Feed -> Box(Modifier.fillMaxSize()) {
                             // Pull moves the feed rows only; the chrome stack keeps its place.
-                            Column(Modifier.fillMaxSize().graphicsLayer { translationY = pull }) {
+                            Column(Modifier.fillMaxSize().graphicsLayer { translationY = pullMotion.offset }) {
                             if (content.refreshFailed) Box(Modifier.graphicsLayer { translationY = (96f + chipExtraHeight.value - chromeTravel * chromeOffset) * density }) {
                                 RetryRow(stringResource(R.string.ui_couldn_t_refresh_try_again)) { onAction(HomeAction.Refresh) }
                             }
@@ -207,9 +206,16 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                             Box(Modifier.graphicsLayer { translationY = -48f * chromeOffset * density }.background(DesignTokens.Background)) { HomeTopBar(onAction) }
                         }
                     }
-                    val refreshAnchor = if (state.content is HomeContent.Feed)
-                        (96f + chipExtraHeight.value - chromeTravel * chromeOffset).dp else 0.dp
-                    PullRefreshIndicator(pullMotion, "home-refresh-indicator", refreshAnchor)
+                    // Avoid reading the animated header in the feed composition each frame.
+                    // Only a visible pull-to-refresh indicator needs its anchor.
+                    val showIndicator by remember(pullMotion) {
+                        derivedStateOf { pullMotion.busy || pullMotion.offset > 0f }
+                    }
+                    if (showIndicator) {
+                        val refreshAnchor = if (state.content is HomeContent.Feed)
+                            (96f + chipExtraHeight.value - chromeTravel * chromeOffset).dp else 0.dp
+                        PullRefreshIndicator(pullMotion, "home-refresh-indicator", refreshAnchor)
+                    }
                 }
                 HomeBottomBar(state.signedInPreview, onAction, state.avatar)
             }
@@ -277,8 +283,11 @@ private fun LazyGridScope.homeCards(items: List<FeedItem>, width: Float, live: B
     items(items, key = { it.id }, span = {
         if (it is FeedItem.Shorts || it is FeedItem.Post) GridItemSpan(maxLineSpan) else GridItemSpan(1)
     }, contentType = { it.javaClass.simpleName }) { item ->
-        Box((if (LocalMotionScale.current > 0f) Modifier.animateItem() else Modifier).padding(bottom = if (item is FeedItem.Post) 16.dp else 24.dp)) {
-            FeedCard(item, compact = width < 528f, windowWidth = width, live, onAction, postInteractions)
+        Box(Modifier.padding(bottom = if (item is FeedItem.Post) 16.dp else 24.dp)) {
+            val slot = if (item is FeedItem.Video || item is FeedItem.Mix) 320 else 0
+            CompositionLocalProvider(com.hhst.youtubelite.ui.LocalHomeThumbnailPx provides slot) {
+                FeedCard(item, compact = width < 528f, windowWidth = width, live, onAction, postInteractions)
+            }
         }
     }
 }

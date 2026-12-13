@@ -38,7 +38,8 @@ object YoutubeThumbnail {
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS).build() }
     const val HOST = "i.ytimg.com"
-    private const val CACHE_BYTES = 24 * 1024 * 1024
+    // Keep room for Compose and the player on cronos's 80 MiB application heap.
+    private const val CACHE_BYTES = 10 * 1024 * 1024
     private const val MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024
 
     private val cache = MemoryCache.Builder().maxSizeBytes(CACHE_BYTES.toLong())
