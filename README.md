@@ -16,6 +16,19 @@
   </p>
 </div>
 
+## Echo Show 5 向けの日本語優先版
+
+このブランチは Litube v4.0.0 を第2世代 Echo Show 5（`cronos`、32ビット ARM）向けに調整したものです。上のダウンロードボタンは開発元の配布ページを開きます。
+
+- [`echo-show-5`](https://github.com/YotsuhaMeru/Litube/tree/echo-show-5) はホームの画像キャッシュを10 MiBに抑え、低メモリ端末では動画とショートの先読みを省きます。
+- `echo-show-5-ja` は軽量化に加えて、YouTube に日本語の動画情報をリクエストします。日本語のタイトルがない動画では、YouTube が返す原題を表示します。外部翻訳サービスへの送信や、動画ごとの追加リクエストはありません。地域設定は維持します。
+
+どちらもアプリ名は `Litube ES5`、パッケージは `com.hhst.litube.cronos` です。公式版と併用できます。ES5 版同士を上書きする場合は同じ鍵で署名してください。元のタイトルを指定する設定や DeArrow のタイトル置換を有効にすると、表示が変わることがあります。
+
+JDK 21 と Android SDK 36 を用意し、Windows では `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` を実行します。署名前の APK は `app/build/outputs/apk/release/` に出力されます。署名鍵は各自で管理してください。
+
+## Litube
+
 Built on a [fork of MediaServiceCore](https://github.com/HydeYYHH/MediaServiceCore), the YouTube engine used by [SmartTube](https://github.com/yuliskov/SmartTube), and inspired by [NewTube](https://github.com/aleixrodriala/newtube). Our thanks to the maintainers and contributors of both projects for the work, code, and ideas that make Litube possible.
 
 Browse videos and Shorts, follow your favorite channels, and organize your playlists in an Android interface built with Jetpack Compose. Watch videos, listen in the background, or save your favorites for offline playback.

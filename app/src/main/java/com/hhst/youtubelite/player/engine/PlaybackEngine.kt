@@ -165,7 +165,14 @@ data class PlaybackSnapshot(
     val diagnostics: PlaybackDiagnostics = PlaybackDiagnostics(),
 )
 
+// A localized /next title may arrive before or after /player. Never carry a
+// delayed title across a video switch or replace an explicitly requested original.
+internal fun PlaybackSnapshot.withWatchTitle(id: String, localized: String, preferOriginal: Boolean) =
+    if (!prepared || id != videoId || preferOriginal || localized.isBlank() || localized == title) this
+    else copy(title = localized)
+
 interface PlaybackApi {
+    fun updateWatchTitle(videoId: String, title: String) {}
     fun preparePlayback(urlOrId: String) { }
     fun prefetchDemand(videoId: String): PlaybackDemand? = null
     /** Loads a watch source; an attached receiver owns its playback controls. */
@@ -623,6 +630,14 @@ class PlaybackEngine(
             if (persistTick % 4 == 0) persistPosition()
             handler.postDelayed(this, TICK_MS)
         }
+    }
+
+    override fun updateWatchTitle(videoId: String, title: String) {
+        val current = _snapshot.value
+        val updated = current.withWatchTitle(videoId, title, prefs.isEnabled(PreferenceKeys.USE_ORIGINAL_TITLE))
+        if (updated === current) return
+        _snapshot.value = updated
+        publishNotification(activePlayer())
     }
 
     override fun play(urlOrId: String) {

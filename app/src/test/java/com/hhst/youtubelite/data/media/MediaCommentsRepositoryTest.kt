@@ -13,6 +13,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaCommentsRepositoryTest {
+    @Test fun japaneseNewestSortIsDistinctFromTopComments() {
+        assertTrue("新しい順".isNewestCommentSort())
+        assertTrue("Newest first".isNewestCommentSort())
+        assertFalse("評価順".isNewestCommentSort())
+        assertFalse(null.isNewestCommentSort())
+    }
+
     @Test fun newestUsesTheOpeningSortKeyWithoutFetchingTopAndKeepsTheCreationToken() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"engagementPanelSectionListRenderer":{"panelIdentifier":"engagement-panel-comments-section","content":{"continuationEndpoint":{"continuationCommand":{"token":"top-comments"}}}},"sortFilterSubMenuRenderer":{"subMenuItems":[{"title":"Newest first","selected":false,"serviceEndpoint":{"continuationCommand":{"token":"newest"}}}]},"createCommentEndpoint":{"createCommentParams":"opening-create-key"}}"""))

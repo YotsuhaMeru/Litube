@@ -65,6 +65,23 @@ class ContentBrowseReuseTest {
         assertEquals(8, h.requests.size) // compatibility entry still discovers its own endpoint
     }
 
+    @Test fun japaneseChannelTabsStillUseTheEndpointsOfTheOpenedPage() = runBlocking {
+        val landing = channelBody.replace("Videos", "動画").replace("Shorts", "ショート")
+            .replace("Live", "ライブ").replace("Playlists", "再生リスト")
+        val h = Harness(identity.copy(language = "ja")) { _, body ->
+            200 to if (body.contains("\"params\"")) rows else landing
+        }
+        val repository = MediaChannelRepository(h.client, MediaPostRepository(h.client))
+        val opened = repository.channel("UCada")
+        assertTrue(opened.videosDeferred && opened.playlistsDeferred)
+        assertEquals("abcdefghijk", repository.videos("UCada", opened).videos.single().id)
+        assertEquals("abcdefghijk", repository.shorts("UCada", opened).shorts.single().id)
+        assertEquals("abcdefghijk", repository.live("UCada", opened).past.single().id)
+        assertEquals("PLada", repository.playlists("UCada", opened).playlists.single().id)
+        assertEquals(5, h.requests.size)
+        assertTrue(h.requests.all { it.second.contains("\"hl\":\"ja\"") })
+    }
+
     @Test fun aLandingFromAnotherIdentityOrRepositoryCannotSupplyEndpoints() = runBlocking {
         val changes = listOf(identity.copy(accountId = "other"), identity.copy(accessToken = "new-token"),
             identity.copy(generation = 8), identity.copy(visitor = "other"), identity.copy(language = "de"))

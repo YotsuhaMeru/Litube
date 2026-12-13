@@ -31,9 +31,12 @@ class MediaHomeDiscoveryTest {
                 "FEtopics_news" -> shelf("Top news", "videoRenderer", "videoId", "news")
                 else -> null
             }
+            val localized = if (session.language == "ja") directory
+                ?.replace("Top charts", "人気ランキング")?.replace("Trending videos", "急上昇動画")
+                ?.replace("Trending", "急上昇")?.replace("Top news", "トップニュース") else directory
             Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
                 .code(if (directory != null || request.method == "GET") 200 else status).message("Response")
-                .body((directory ?: home).toResponseBody("application/json".toMediaType())).build()
+                .body((localized ?: home).toResponseBody("application/json".toMediaType())).build()
         }.build(),
     ) { session })
 
@@ -50,6 +53,26 @@ class MediaHomeDiscoveryTest {
         assertFalse(page.partialFailure)
         assertNull(page.nextKey)
         assertTrue(requests.none { it.header("Authorization") != null })
+    }
+
+    @Test fun japaneseDirectoriesAndRecommendationsKeepTheirLanguageAndRegion() = runBlocking {
+        session = session.copy(language = "ja", region = "CA")
+        val directory = repository()
+        assertEquals(listOf("gaming", "sports", "news"), directory.loadHome("All").items.map { it.id })
+        assertEquals("chart", (directory.loadHome("Music charts").items.single() as FeedItem.Playlist).summary.id)
+        session = session.copy(accessToken = "access", accountId = "account")
+        val home = shelf("おすすめ", "videoRenderer", "videoId", "video")
+            .replace("\"simpleText\":\"video\"", "\"simpleText\":\"日本語のタイトル\"")
+        assertEquals("日本語のタイトル", (repository(home).loadHome("All").items.single() as FeedItem.Video).title)
+        val posts = requests.filter { it.method == "POST" }
+        assertEquals(6, posts.size)
+        assertEquals(listOf("Bearer access"), posts.mapNotNull { it.header("Authorization") })
+        for (request in posts) {
+            val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            val client = Json.parseToJsonElement(body).jsonObject.getValue("context").jsonObject.getValue("client").jsonObject
+            assertEquals("ja", client.getValue("hl").jsonPrimitive.content)
+            assertEquals("CA", client.getValue("gl").jsonPrimitive.content)
+        }
     }
 
     @Test fun realRecommendationsTakePriorityOverPublicDirectories() = runBlocking {

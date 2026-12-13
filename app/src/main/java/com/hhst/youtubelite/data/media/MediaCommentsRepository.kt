@@ -121,7 +121,7 @@ class MediaCommentsRepository @JvmOverloads constructor(private val client: Medi
                 // Watch may already expose the requested lane. Do not fetch Top just
                 // to discover a Newest continuation that the opening response supplied.
                 val requested = if (sort == AppSort.Newest) opened.commentSortOptions.firstOrNull {
-                    it.title?.contains("newest", true) == true
+                    it.title.isNewestCommentSort()
                 } else null
                 sortSelectedFromOpening = requested != null
                 loadComments(target.id, context, http = http,
@@ -138,7 +138,7 @@ class MediaCommentsRepository @JvmOverloads constructor(private val client: Medi
         var sortFallback = false
         val createKey = page.createKey
         if (cursor == null && sort == AppSort.Newest && !sortSelectedFromOpening) {
-            val option = page.sortOptions.firstOrNull { it.title?.contains("newest", true) == true }
+            val option = page.sortOptions.firstOrNull { it.title.isNewestCommentSort() }
             if (option == null) {
                 // Some videos only offer the Top lane; degrade honestly instead of failing the panel.
                 sortFallback = true

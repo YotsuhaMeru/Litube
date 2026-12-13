@@ -393,6 +393,15 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
             val livePlayerState by playerViewModel.uiState.collectAsStateWithLifecycle()
             val playerState = livePlayerState.withWatchPresentation(miniHandoffState)
             val state by watchViewModel.uiState.collectAsStateWithLifecycle()
+            // Reuse the page already fetched for this video, without delaying media startup.
+            val watchVideo = (state.content as? WatchContent.Ready)?.page?.video
+            if (playerState.prepared && watchVideo != null && playerState.videoId == watchVideo.id) {
+                LaunchedEffect(watchVideo.id, watchVideo.title, watchVideo.sessionGeneration) {
+                    if (watchVideo.sessionGeneration == com.hhst.youtubelite.data.media.MediaSession.snapshot().generation) {
+                        playerViewModel.updateWatchTitle(watchVideo.id, watchVideo.title)
+                    }
+                }
+            }
             com.hhst.youtubelite.ui.design.WriteProgressOverlay(watchViewModel.writes)
             val fullscreen = playerState.fullscreen || pip
             val windowBackground = if (fullscreen) androidx.compose.ui.graphics.Color.Black

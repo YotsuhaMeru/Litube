@@ -7,6 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaMetadataTest {
+    @Test fun localizedWatchTitleWinsWithTheOriginalPlayerTitleAsFallback() {
+        val id = "abcdefghijk"
+        val page = watchPage("""{"videoPrimaryInfoRenderer":{"title":{"simpleText":"海の一日"}}}""", id)
+        val details = playerAnswer("""{"videoDetails":{"title":"A day at sea"}}""").details
+        assertEquals("海の一日", page.toAppWatchPage(id, details).video.title)
+        assertEquals("A day at sea", page.copy(title = " ").toAppWatchPage(id, details).video.title)
+    }
+
     @Test fun blankPlayerDetailsCannotEraseTheWatchMetadata() {
         val page = watchPage("""{"videoPrimaryInfoRenderer":{"title":{"simpleText":"Movie"}},
             "videoSecondaryInfoRenderer":{"owner":{"videoOwnerRenderer":{"title":{"simpleText":"Blender"},
@@ -21,6 +29,8 @@ class MediaMetadataTest {
     }
 
     @Test fun popularSortUsesDisplayedViewMagnitude() {
+        assertEquals(125_000L, viewMagnitude("12.5万 回視聴"))
+        assertEquals(250_000_000L, viewMagnitude("2.5億 回視聴"))
         assertEquals(9_500_000L, viewMagnitude("9.5M views"))
         assertEquals(2_500_000_000L, viewMagnitude("2.5B views"))
         assertEquals(12_345L, viewMagnitude("12,345 views"))

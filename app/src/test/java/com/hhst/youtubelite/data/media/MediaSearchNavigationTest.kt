@@ -28,9 +28,15 @@ class MediaSearchNavigationTest {
             params += param
             authorizations += request.header("Authorization")
             val rejected = rejectFirst.also { rejectFirst = false }
+            val result = document(param, selectedDateMissing, omitDateGroup).let { json ->
+                if (context.language != "ja") json else json.replace("\"Type\"", "\"タイプ\"")
+                    .replace("\"Upload date\"", "\"アップロード日\"").replace("\"This week\"", "\"今週\"")
+                    .replace("\"Today\"", "\"今日\"").replace("\"Shorts\"", "\"ショート動画\"")
+                    .replace("\"Playlist\"", "\"再生リスト\"").replace("\"Channel\"", "\"チャンネル\"")
+            }
             Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
                 .code(if (rejected) 403 else 200).message("fixture")
-                .body((if (rejected) "{}" else document(param, selectedDateMissing, omitDateGroup)).toResponseBody("application/json".toMediaType())).build()
+                .body((if (rejected) "{}" else result).toResponseBody("application/json".toMediaType())).build()
         }.build()
         val repository = MediaSearchRepository(MediaClient(http) { context }) { now }
     }
@@ -44,6 +50,18 @@ class MediaSearchNavigationTest {
         f.repository.search("q", today.copy(type = SearchResultType.Playlists))
         f.repository.search("q", SearchFilters(SearchResultType.Playlists, SearchUploadDate.ThisWeek))
         assertEquals(listOf(null, "Today|", "Today|Channel", "Today|Playlist", "This week|Playlist"), f.params)
+    }
+
+    @Test fun japaneseFilterLabelsPreserveTheServerParamsAndOriginalTitles() = runBlocking {
+        val f = Fixture(RequestContext(language = "ja"))
+        val today = SearchFilters(uploaded = SearchUploadDate.Today)
+        val page = f.repository.search("q", today)
+        assertEquals("Result", page.results.single().title)
+        f.repository.search("q", today.copy(type = SearchResultType.Channels))
+        f.repository.search("q", today.copy(type = SearchResultType.Shorts))
+        f.repository.search("q", today.copy(type = SearchResultType.Playlists))
+        f.repository.search("q", SearchFilters(SearchResultType.Playlists, SearchUploadDate.ThisWeek))
+        assertEquals(listOf(null, "Today|", "Today|Channel", "Today|Shorts", "Today|Playlist", "This week|Playlist"), f.params)
     }
 
     @Test fun resetsAndTwoGroupChangesKeepTheColdSearchRecipe() = runBlocking {

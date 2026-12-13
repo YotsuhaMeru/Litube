@@ -238,6 +238,8 @@ class PlayerViewModel(
         override fun onPrevious() { skipToPrevious() }
     }
 
+    fun updateWatchTitle(videoId: String, title: String) = engine.updateWatchTitle(videoId, title)
+
     fun gestureEnabled(zone: GestureZone): Boolean =
         prefs.isEnabled(gesturePrefKey(zone, _uiState.value.fullscreen))
 

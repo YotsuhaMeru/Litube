@@ -80,7 +80,7 @@ internal class HomeDiscovery(
             val group = page.groups.singleOrNull()
             return group ?: MediaGroup(null, page.items, page.nextKey)
         }
-        // Directory requests use a fixed language; filter labels are localized by the UI.
+        // Match the requested shelf even when YouTube falls back to its English label.
         val title = when (source.kind) {
             HomeCatalog.Popular -> error("Popular has multiple sources")
             HomeCatalog.MusicCharts -> "Top charts"
@@ -88,10 +88,10 @@ internal class HomeDiscovery(
             HomeCatalog.Sports -> "Trending"
             HomeCatalog.News -> "Top news"
         }
-        page.groups.firstOrNull { it.title == title }?.let { return it }
+        page.groups.firstOrNull { it.title.matchesYoutubeLabel(title) }?.let { return it }
         if (source.kind == HomeCatalog.MusicCharts && page.nextKey != null) {
             val next = read(section, page.nextKey, generation)
-            next.groups.firstOrNull { it.title == title }?.let { return it }
+            next.groups.firstOrNull { it.title.matchesYoutubeLabel(title) }?.let { return it }
         }
         throw MediaException(RequestError(RequestFailure.PARSE, "catalog_shelf_missing"))
     }

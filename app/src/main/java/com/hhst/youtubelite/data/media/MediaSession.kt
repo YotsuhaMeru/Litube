@@ -148,7 +148,9 @@ object MediaSession {
             it.signedIn -> it
             else -> it.copy(visitor = visitor, visitorCookie = visitorCookie)
         }
-        base.copy(generation = base.generation + identityEpoch)
+        // Ask YouTube for localized titles on the existing requests. Keep the
+        // account, visitor and region unchanged, including in anonymous mode.
+        base.copy(language = "ja", generation = base.generation + identityEpoch)
     } }
     fun privateBrowsing(): Boolean = privateMode()
 

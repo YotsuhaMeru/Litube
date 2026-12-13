@@ -61,7 +61,7 @@ class MediaHomeRepository(private val client: MediaClient,
         client.readIdempotent { context, http ->
             if (context.generation != generation)
                 throw kotlinx.coroutines.CancellationException("Session changed")
-            loadHome(section, context.anonymous().copy(language = "en"), key, http).requireValue()
+            loadHome(section, context.anonymous(), key, http).requireValue()
         }
     }
     override val filters = listOf("All", "Music", "Gaming", "Live", "News", "Sports")
@@ -242,19 +242,19 @@ class MediaSearchRepository(private val client: MediaClient,
             retainedGroup = "Type"
             retainedLabel = applied.type.label()
         }
-        val retained = filters.filter { it.group.equals(retainedGroup, true) }
+        val retained = filters.filter { it.group.matchesYoutubeLabel(retainedGroup) }
         if (retained.isEmpty()) return null
         val selected = retained.filter { it.selected }
         // A returned endpoint belongs to its current filter state. Prove the other
         // group is still selected before using its cumulative navigation params.
         if (retainedLabel != null && (selected.size != 1 || !selected.single().matches(retainedLabel))) return null
-        if (retainedLabel == null && selected.any { !it.title.equals("All", true) && !it.title.equals("Anytime", true) }) return null
-        return filters.firstOrNull { it.group.equals(group, true) && !it.selected && it.matches(label) }
+        if (retainedLabel == null && selected.any { !it.title.matchesYoutubeLabel("All") && !it.title.matchesYoutubeLabel("Anytime") }) return null
+        return filters.firstOrNull { it.group.matchesYoutubeLabel(group) && !it.selected && it.matches(label) }
             ?.params?.takeIf(String::isNotBlank)
     }
 
     private fun com.liskovsoft.youtubeapi.videoinfo.V2.SearchFilter.matches(label: String) =
-        title.equals(label, true) || title.equals(label + "s", true)
+        title.matchesYoutubeLabel(label) || title.equals(label + "s", true)
     private fun SearchUploadDate.label(): String? = when (this) {
         SearchUploadDate.Today -> "Today"
         SearchUploadDate.ThisWeek -> "This week"

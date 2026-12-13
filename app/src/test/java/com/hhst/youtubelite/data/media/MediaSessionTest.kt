@@ -57,6 +57,29 @@ class MediaSessionTest {
         assertNull(MediaSession.snapshot().accessToken)
     }
 
+    @Test fun japaneseMetadataFollowsTheSessionWithoutChangingRegionOrIdentity() {
+        val defaultRegion = com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext().region
+        fun checkLocale() {
+            val current = MediaSession.freshContext()
+            assertEquals("ja", current.language)
+            assertEquals(defaultRegion, current.region)
+            assertEquals("ja", current.anonymous().language)
+            assertEquals(current, MediaSession.snapshot())
+        }
+        checkLocale()
+        MediaSession.completeSignIn(client(), token(), accounts())
+        MediaSession.initialize(store)
+        assertTrue(MediaSession.selectAccount("brand"))
+        checkLocale()
+        assertEquals("brand-page", MediaSession.snapshot().onBehalfOfUser)
+        assertTrue(MediaSession.setAnonymousMode(true))
+        checkLocale()
+        assertFalse(MediaSession.snapshot().signedIn)
+        assertTrue(MediaSession.setAnonymousMode(false))
+        checkLocale()
+        assertEquals("brand", MediaSession.snapshot().accountId)
+    }
+
     @Test fun anonymousVisitorAndCookieRemainPairedAcrossIdentitySwitches() {
         val generation = MediaSession.snapshot().generation
         MediaSession.rememberVisitorIdentity("visitor", "VISITOR_INFO1_LIVE=cookie; SOCS=CAI", generation)

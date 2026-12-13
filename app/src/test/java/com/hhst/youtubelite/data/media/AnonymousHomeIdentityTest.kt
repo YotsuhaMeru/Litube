@@ -23,11 +23,12 @@ class AnonymousHomeIdentityTest {
                 calls++
                 assertTrue(request.headers.getValue("Cookie").startsWith("SOCS="))
                 assertTrue(request.headers.getValue("User-Agent").contains("Cobalt"))
+                assertEquals("https://www.youtube.com/tv?hl=ja&gl=CA", request.url)
                 assertNull(request.headers["Authorization"])
                 return HttpReply(200, "{\"VISITOR_DATA\":\"paired\"}", mapOf("Set-Cookie" to "VISITOR_INFO1_LIVE=new; Path=/"))
             }
         }
-        val first = anonymousHomeContext(RequestContext(visitor = "old"), http)
+        val first = anonymousHomeContext(RequestContext(visitor = "old", language = "ja", region = "CA"), http)
         assertEquals("paired", first.visitor)
         assertTrue(first.visitorCookie!!.contains("VISITOR_INFO1_LIVE=new"))
         assertEquals(first, anonymousHomeContext(first, http, verified = true))

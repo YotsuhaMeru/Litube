@@ -5,6 +5,7 @@ import com.liskovsoft.youtubeapi.videoinfo.V2.HttpRequest
 import com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext
 import com.liskovsoft.youtubeapi.videoinfo.V2.PlayerClient
 import com.liskovsoft.youtubeapi.videoinfo.V2.playerQuery
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 private const val CONSENT_COOKIE = "SOCS=CAISEwgDEgk5NTA1MzE4OTQaAmVuIAEaBgiA7frSBg"
 
@@ -13,7 +14,9 @@ internal fun anonymousHomeContext(context: RequestContext, http: HttpClient, ver
     val cookies = context.visitorCookie.orEmpty().split(';').map(String::trim)
         .filter { it.isNotBlank() && !it.startsWith("SOCS=") }.plus(CONSENT_COOKIE).joinToString("; ")
     val agent = playerQuery(PlayerClient.TV, "context", null).headers.getValue("User-Agent")
-    val reply = http.execute(HttpRequest("GET", "https://www.youtube.com/tv?hl=en&gl=US",
+    val url = "https://www.youtube.com/tv".toHttpUrl().newBuilder()
+        .addQueryParameter("hl", context.language).addQueryParameter("gl", context.region).build()
+    val reply = http.execute(HttpRequest("GET", url.toString(),
         mapOf("Cookie" to cookies, "User-Agent" to agent)))
     if (reply.status !in 200..299) return context
     val visitor = Regex("\"(?:VISITOR_DATA|visitorData)\"\\s*:\\s*\"([^\"]{1,4096})\"")
