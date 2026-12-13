@@ -45,6 +45,18 @@ class HomeForegroundTest {
         vm.onAction(HomeAction.Refresh)
     }
 
+    @Test fun changingOnlyTheDeviceLanguageReloadsTheFeedOnce() = runTest {
+        val vm = viewModel()
+        vm.updateSession(false, 1L, language = "ja")
+        loadFeed(vm)
+        advanceUntilIdle()
+        vm.updateSession(false, 1L, language = "en")
+        vm.updateSession(false, 1L, language = "en")
+        advanceUntilIdle()
+        assertEquals(2, loads)
+        assertEquals(1L, vm.uiState.value.sessionGeneration)
+    }
+
     @Test fun foregroundWithoutSignalOrStalenessDoesNothing() = runTest {
         val vm = viewModel()
         loadFeed(vm)

@@ -150,7 +150,7 @@ object MediaSession {
         }
         // Ask YouTube for localized titles on the existing requests. Keep the
         // account, visitor and region unchanged, including in anonymous mode.
-        base.copy(language = "ja", generation = base.generation + identityEpoch)
+        base.copy(language = YoutubeLanguage.current, generation = base.generation + identityEpoch)
     } }
     fun privateBrowsing(): Boolean = privateMode()
 

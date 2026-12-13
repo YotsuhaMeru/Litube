@@ -180,7 +180,7 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
     private fun syncSession() {
         if (!com.hhst.youtubelite.data.media.ContentRepositories.fixtures(intent)) {
             val session = com.hhst.youtubelite.data.media.MediaSession.snapshot()
-            searchViewModel.updateSession(session.signedIn, session.generation)
+            searchViewModel.updateSession(session.signedIn, session.generation, session.language)
         }
     }
 

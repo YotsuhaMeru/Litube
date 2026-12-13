@@ -75,7 +75,7 @@ class MediaPostRepository(private val client: MediaClient,
         val publicContext = context.anonymous()
         val resolved = resolveChannel(channelId, publicContext, http)
         val first = loadChannel(resolved, publicContext, http = http).requireValue()
-        val tab = first.page.tabs.firstOrNull { it.title.matchesYoutubeLabel("Posts") || it.title.matchesYoutubeLabel("Community") }
+        val tab = first.page.tabs.firstOrNull { it.matchesChannelTab("Posts") || it.matchesChannelTab("Community") }
             ?: return@readIdempotent ChannelPostsPage(emptyList())
         val page = loadChannelPosts(tab.browseId ?: resolved, publicContext, params = tab.params, http = http).requireValue()
         ChannelPostsPage(page.posts.map { it.summary() }, page.nextKey)

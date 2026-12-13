@@ -489,6 +489,22 @@ class SearchResultsViewModelTest {
         assertEquals("new", (vm.uiState.value.content as SearchContent.Results).page.query)
     }
 
+    @Test fun languageSwitchReloadsTheQueryOnceWithoutSwitchingAccounts() = runTest {
+        var calls = 0
+        val vm = SearchResultsViewModel(repository { query ->
+            calls++
+            SearchPage(query, com.hhst.youtubelite.search.data.FixtureSearchRepository.sampleResults())
+        }, SavedStateHandle(), "movie", signedIn = true)
+        vm.updateSession(true, 12L, "ja")
+        advanceUntilIdle()
+        vm.updateSession(true, 12L, "en")
+        vm.updateSession(true, 12L, "en")
+        advanceUntilIdle()
+        assertEquals(2, calls)
+        assertEquals("movie", vm.uiState.value.query)
+        assertTrue(vm.uiState.value.signedInPreview)
+    }
+
     @Test fun changedSessionReloadsResultsWithoutLosingQueryOrFilters() = runTest {
         var calls = 0
         val vm = SearchResultsViewModel(repository { query ->

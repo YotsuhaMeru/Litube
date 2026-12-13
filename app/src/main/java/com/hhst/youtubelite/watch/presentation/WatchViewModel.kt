@@ -121,6 +121,15 @@ class WatchViewModel(
     private var likeCountDelta = 0L
     private var dislikeCountDelta = 0L
 
+    private var contentLanguage: String? = null
+
+    fun updateLanguage(language: String) {
+        val previous = contentLanguage
+        contentLanguage = language
+        // A configuration change can keep this ViewModel and player alive.
+        if (previous != null && previous != language) load()
+    }
+
     fun refreshSession() {
         sessionGeneration++
         writes.reset()

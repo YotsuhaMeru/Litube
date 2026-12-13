@@ -112,7 +112,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 require(modelClass == HomeViewModel::class.java)
                 return HomeViewModel(if (fixtures) ContentSource.fixtureCatalog!!.home(scenario) else sources.home, extras.createSavedStateHandle(), scenario, loadOnStart = !fixtures, if (fixtures) null else sources.saves, if (fixtures) null else sources.avatars,
                     if (fixtures) null else sources.snapshots,
-                    { com.hhst.youtubelite.data.media.MediaSession.snapshot().accountId ?: "visitor" },
+                    { com.hhst.youtubelite.data.media.MediaSession.snapshot().let { "${it.language}:${it.accountId ?: "visitor"}" } },
                     reportSignal = if (fixtures) null else {
                         { org.koin.java.KoinJavaComponent.getKoin()
                             .get<com.hhst.youtubelite.data.media.PlaybackWatchReporting>().anonymousReportSignal.value }
@@ -249,7 +249,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         if (!com.hhst.youtubelite.data.media.ContentRepositories.fixtures(intent)) {
             val session = com.hhst.youtubelite.data.media.MediaSession.snapshot()
             homeViewModel.updateSession(session.signedIn, session.generation,
-                com.hhst.youtubelite.data.media.MediaSession.selectedAccount()?.photo)
+                com.hhst.youtubelite.data.media.MediaSession.selectedAccount()?.photo, session.language)
             // A watch-report signal or a stale feed triggers one quiet refresh.
             homeViewModel.onForeground()
         }

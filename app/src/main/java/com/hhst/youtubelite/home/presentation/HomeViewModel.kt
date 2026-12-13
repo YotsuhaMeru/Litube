@@ -126,8 +126,12 @@ class HomeViewModel(
     /** A progress signal arrived for a request still in flight; consumed once it completes. */
     private var pendingReportRevision = false
 
-    fun updateSession(signedIn: Boolean, key: Long, avatar: String? = null) {
+    private var contentLanguage: String? = null
+
+    fun updateSession(signedIn: Boolean, key: Long, avatar: String? = null, language: String = "en") {
         val changed = sessionKey != null && sessionKey != key
+        val languageChanged = contentLanguage != null && contentLanguage != language
+        contentLanguage = language
         sessionKey = key
         setSignedInPreview(signedIn)
         _state.update { it.copy(avatar = avatar, sessionGeneration = key) }
@@ -149,6 +153,8 @@ class HomeViewModel(
             savedState["chip"] = _state.value.selectedChip
             overlay(HomeOverlay.None)
             lastSeenReportSignal = reportSignal?.invoke() ?: -1L
+            load(append = false, userInitiated = true)
+        } else if (languageChanged) {
             load(append = false, userInitiated = true)
         }
     }

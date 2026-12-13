@@ -26,6 +26,7 @@ class MediaSessionTest {
         MediaSession.initialize(store)
     }
     @After fun tearDown() {
+        YoutubeLanguage.follow(null)
         MediaSession.tokenFactory = { initial, client -> AccountToken(initial, client) }
         MediaSession.initialize(MemoryAuthStore())
     }
@@ -58,6 +59,7 @@ class MediaSessionTest {
     }
 
     @Test fun japaneseMetadataFollowsTheSessionWithoutChangingRegionOrIdentity() {
+        YoutubeLanguage.follow(java.util.Locale.JAPAN)
         val defaultRegion = com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext().region
         fun checkLocale() {
             val current = MediaSession.freshContext()
@@ -78,6 +80,12 @@ class MediaSessionTest {
         assertTrue(MediaSession.setAnonymousMode(false))
         checkLocale()
         assertEquals("brand", MediaSession.snapshot().accountId)
+        val previous = MediaSession.snapshot()
+        for ((tag, language) in listOf("en-GB" to "en", "fr-FR" to "fr", "ko-KR" to "ko", "zh-Hant" to "zh-TW",
+            "zh-CN" to "zh-CN", "und" to "en", "ja-JP" to "ja")) {
+            YoutubeLanguage.follow(java.util.Locale.forLanguageTag(tag))
+            assertEquals(previous.copy(language = language), MediaSession.freshContext())
+        }
     }
 
     @Test fun anonymousVisitorAndCookieRemainPairedAcrossIdentitySwitches() {

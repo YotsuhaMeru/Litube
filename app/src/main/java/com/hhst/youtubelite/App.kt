@@ -5,6 +5,7 @@ import android.webkit.WebSettings
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.hhst.youtubelite.core.Constants
+import com.hhst.youtubelite.data.media.YoutubeLanguage
 import com.hhst.youtubelite.di.appModule
 import com.hhst.youtubelite.diagnostics.AppLog
 import com.hhst.youtubelite.downloader.engine.DownloadNetworkRestore
@@ -34,6 +35,7 @@ class App : Application(), Configuration.Provider {
         super.onCreate()
         AppLog.initialize(this)
         if (EjsRuntimeProcess.initialize(this)) return
+        syncDeviceLanguage(resources.configuration)
         com.hhst.youtubelite.core.YoutubeThumbnail.initialize(this)
         // Restore only for this exact WebView and OS build. Playback need not initialize
         // Chromium on the main thread just to read the same User-Agent on every cold open.
@@ -60,6 +62,20 @@ class App : Application(), Configuration.Provider {
         get<com.hhst.youtubelite.extension.ExtensionManager>().let { prefs ->
             com.hhst.youtubelite.ui.theme.AppAppearance.update(prefs.themeMode())
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        syncDeviceLanguage(newConfig)
+    }
+
+    private fun syncDeviceLanguage(config: android.content.res.Configuration) {
+        // Activity contexts can use a different UI language. On Android 13+
+        // even the application configuration can include per-app overrides.
+        val locales = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getSystemService(android.app.LocaleManager::class.java)?.systemLocales ?: config.locales
+        } else config.locales
+        YoutubeLanguage.follow(locales[0])
     }
 
     @Synchronized fun startMediaRuntime() {

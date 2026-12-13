@@ -16,7 +16,7 @@ class CachedWatchRepository(
     private val maxAgeMs: Long = 5 * 60_000L,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : WatchRepository {
-    private data class Key(val identity: Long, val videoId: String)
+    private data class Key(val identity: Long, val videoId: String, val language: String)
     private data class Entry(val page: WatchPage, val createdAt: Long)
     private val lock = Any()
     private val cache = object : LinkedHashMap<Key, Entry>(maxEntries, 0.75f, true) {
@@ -43,7 +43,7 @@ class CachedWatchRepository(
     }
 
     private suspend fun read(videoId: String, fresh: Boolean): WatchPage {
-        val key = Key(identity(), videoId)
+        val key = Key(identity(), videoId, YoutubeLanguage.current)
         while (true) {
             val deferred: CompletableDeferred<WatchPage>
             val owner: Boolean
@@ -89,7 +89,8 @@ class CachedWatchRepository(
     }
 
     private fun checkIdentity(key: Key) {
-        if (identity() != key.identity) throw CancellationException("Content identity changed")
+        if (identity() != key.identity || YoutubeLanguage.current != key.language)
+            throw CancellationException("Content identity or language changed")
     }
 
     override suspend fun next(videoId: String, cursor: String): RelatedPage = delegate.next(videoId, cursor)

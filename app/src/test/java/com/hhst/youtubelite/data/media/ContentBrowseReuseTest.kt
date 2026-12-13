@@ -82,6 +82,17 @@ class ContentBrowseReuseTest {
         assertTrue(h.requests.all { it.second.contains("\"hl\":\"ja\"") })
     }
 
+    @Test fun channelTabRoutesSurviveOtherLanguagesAndUnknownParamsStayUnmatched() {
+        fun tab(label: String, params: String) =
+            com.liskovsoft.youtubeapi.videoinfo.V2.BrowseTab(label, "UCada", params, false)
+        assertTrue(tab("Vidéos", "EgZ2aWRlb3M%3D").matchesChannelTab("Videos"))
+        assertTrue(tab("라이브", "EgdzdHJlYW1z").matchesChannelTab("Live"))
+        assertFalse(tab("홈", "EgZ2aWRlb3M%3D").matchesChannelTab("Shorts"))
+        assertFalse(tab("홈", "%zz").matchesChannelTab("Videos"))
+        assertFalse(tab("홈", "EgZ2aQ==").matchesChannelTab("Videos"))
+        assertTrue(tab("投稿", "other").matchesChannelTab("Posts"))
+    }
+
     @Test fun aLandingFromAnotherIdentityOrRepositoryCannotSupplyEndpoints() = runBlocking {
         val changes = listOf(identity.copy(accountId = "other"), identity.copy(accessToken = "new-token"),
             identity.copy(generation = 8), identity.copy(visitor = "other"), identity.copy(language = "de"))

@@ -44,6 +44,20 @@ class WatchViewModelTest {
         assertEquals(listOf("second"), reads)
     }
 
+    @Test fun languageChangeRefreshesOnlyTheCurrentWatchPageOnce() = runTest {
+        val reads = mutableListOf<String>()
+        val vm = WatchViewModel(repository { id -> reads += id; FixtureWatchRepository.samplePage(id) },
+            SavedStateHandle(), "first", loadOnStart = false)
+        vm.updateLanguage("ja")
+        vm.startLoading()
+        advanceUntilIdle()
+        vm.updateLanguage("en")
+        vm.updateLanguage("en")
+        advanceUntilIdle()
+        assertEquals(listOf("first", "first"), reads)
+        assertEquals("first", vm.uiState.value.videoId)
+    }
+
     @Test fun explicitPageActionReleasesTheStartupWait() = runTest {
         var reads = 0
         val vm = WatchViewModel(repository { reads++; FixtureWatchRepository.samplePage(it) },

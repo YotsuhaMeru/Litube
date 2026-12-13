@@ -693,6 +693,7 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
 
     override fun onResume() {
         super.onResume()
+        if (!fixtures) watchViewModel.updateLanguage(com.hhst.youtubelite.data.media.YoutubeLanguage.current)
         miniHandoffPending = false
         localMiniCollapse = false
         afterMiniCollapse = null

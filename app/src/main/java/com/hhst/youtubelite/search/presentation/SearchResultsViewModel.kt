@@ -87,8 +87,12 @@ class SearchResultsViewModel(
     private val avatarRequested = mutableSetOf<String>()
     private val continuations = ContinuationHistory()
 
-    fun updateSession(signedIn: Boolean, key: Long) {
+    private var contentLanguage: String? = null
+
+    fun updateSession(signedIn: Boolean, key: Long, language: String = "en") {
         val changed = sessionKey != null && sessionKey != key
+        val languageChanged = contentLanguage != null && contentLanguage != language
+        contentLanguage = language
         sessionKey = key
         this.signedIn = signedIn
         _state.update { it.copy(signedInPreview = signedIn) }
@@ -103,6 +107,8 @@ class SearchResultsViewModel(
             // The old account's subscribe states belong to its session, not the results.
             _state.update { it.copy(subscriptions = emptyMap(), subscriptionsPending = emptySet(), verification = null) }
             overlay(SearchOverlay.None)
+            load()
+        } else if (languageChanged) {
             load()
         }
     }

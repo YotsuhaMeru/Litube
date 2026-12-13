@@ -166,7 +166,7 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
         val page = loadChannel(resolved, context, http = http).requireValue()
         // Optional tabs stay out of the first paint: the playlists tab and an unselected
         // videos tab load on demand, so their latency or failure never blocks the header.
-        val videosTab = page.page.tabs.firstOrNull { it.title.matchesYoutubeLabel("Videos") }
+        val videosTab = page.page.tabs.firstOrNull { it.matchesChannelTab("Videos") }
         val videosInline = videosTab == null || videosTab.selected
         AppChannelPage(ChannelProfile(resolved, page.title.orEmpty(), page.handle.orEmpty(), page.thumbnail.orEmpty(), page.banner,
             page.subscriberCount.orEmpty(), page.description.orEmpty(), videoCount = page.videoCount.orEmpty(),
@@ -186,7 +186,7 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
             },
             videosNextKey = if (videosInline) page.page.nextKey else null,
             videosDeferred = !videosInline,
-            playlistsDeferred = page.page.tabs.any { it.title.matchesYoutubeLabel("Playlists") },
+            playlistsDeferred = page.page.tabs.any { it.matchesChannelTab("Playlists") },
             readReference = Landing(this, context, page))
     }
 
@@ -290,7 +290,7 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
         }
         val resolved = landing?.page?.id ?: resolveChannel(channelId, context, http)
         val first = landing?.page ?: loadChannel(resolved, context, http = http).requireValue()
-        val tab = first.page.tabs.firstOrNull { it.title.matchesYoutubeLabel(label) }
+        val tab = first.page.tabs.firstOrNull { it.matchesChannelTab(label) }
         if (tab == null) return first.takeIf { label == "Videos" || label == "Playlists" }
         if (tab.selected || label == "Playlists" && tab.params == null) return first
         return loadChannel(tab.browseId ?: resolved, context, tab.params, http = http).requireValue()

@@ -20,11 +20,14 @@ class MediaSearchNavigationTest {
         var selectedDateMissing = false
         var omitDateGroup = false
         val params = mutableListOf<String?>()
+        val languages = mutableListOf<String>()
         val authorizations = mutableListOf<String?>()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
-            val param = Json.parseToJsonElement(body).jsonObject["params"]?.jsonPrimitive?.contentOrNull
+            val payload = Json.parseToJsonElement(body).jsonObject
+            val param = payload["params"]?.jsonPrimitive?.contentOrNull
+            languages += payload.getValue("context").jsonObject.getValue("client").jsonObject.getValue("hl").jsonPrimitive.content
             params += param
             authorizations += request.header("Authorization")
             val rejected = rejectFirst.also { rejectFirst = false }
@@ -62,6 +65,14 @@ class MediaSearchNavigationTest {
         f.repository.search("q", today.copy(type = SearchResultType.Playlists))
         f.repository.search("q", SearchFilters(SearchResultType.Playlists, SearchUploadDate.ThisWeek))
         assertEquals(listOf(null, "Today|", "Today|Channel", "Today|Shorts", "Today|Playlist", "This week|Playlist"), f.params)
+    }
+
+    @Test fun intermediateFilterDiscoveryDoesNotChangeTheDisplayedResultLanguage() = runBlocking {
+        val f = Fixture(RequestContext(language = "fr"))
+        f.repository.search("q", SearchFilters())
+        f.repository.search("q", SearchFilters(SearchResultType.Playlists, SearchUploadDate.ThisWeek))
+        assertEquals(listOf("fr", "en", "en", "fr"), f.languages)
+        assertEquals(listOf(null, null, "This week|", "This week|Playlist"), f.params)
     }
 
     @Test fun resetsAndTwoGroupChangesKeepTheColdSearchRecipe() = runBlocking {

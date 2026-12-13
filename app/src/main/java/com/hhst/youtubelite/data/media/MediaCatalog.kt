@@ -61,7 +61,7 @@ class MediaHomeRepository(private val client: MediaClient,
         client.readIdempotent { context, http ->
             if (context.generation != generation)
                 throw kotlinx.coroutines.CancellationException("Session changed")
-            loadHome(section, context.anonymous(), key, http).requireValue()
+            loadHome(section, context.anonymous().forNavigationLabels(), key, http).requireValue()
         }
     }
     override val filters = listOf("All", "Music", "Gaming", "Live", "News", "Sports")
@@ -194,15 +194,20 @@ class MediaSearchRepository(private val client: MediaClient,
         val identity = filterIdentity(context)
         val direct = filterPanel?.takeIf { it.identity == identity && it.query == query && now() - it.at in 0..60_000 }
             ?.transition(filters)
-        var page = loadSearch(query, context, direct, http = http).requireValue()
+        val steps = if (direct == null) listOfNotNull(filters.uploaded.label(), filters.type.label()) else emptyList()
+        // When a filter needs discovery, only the intermediate panels require
+        // recognizable labels. The last request always supplies the displayed results.
+        val discovery = if (steps.isEmpty()) context else context.forNavigationLabels()
+        var page = loadSearch(query, discovery, direct, http = http).requireValue()
         var anonymousFallback = page.anonymousFallback
         if (direct == null) {
             // Cold search / reset / unproven transition: each response carries cumulative params for the next option.
-            for (label in listOfNotNull(filters.uploaded.label(), filters.type.label())) {
+            for ((index, label) in steps.withIndex()) {
                 val filter = page.filters.firstOrNull { it.matches(label) }
                     ?: throw MediaException(com.liskovsoft.youtubeapi.videoinfo.V2.RequestError(
                         com.liskovsoft.youtubeapi.videoinfo.V2.RequestFailure.UNSUPPORTED, "filter_unavailable"))
-                page = loadSearch(query, context, filter.params, http = http).requireValue()
+                val request = if (index == steps.lastIndex) context else discovery
+                page = loadSearch(query, request, filter.params, http = http).requireValue()
                 anonymousFallback = anonymousFallback || page.anonymousFallback
             }
         }

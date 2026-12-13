@@ -51,6 +51,22 @@ class CachedWatchRepositoryTest {
         assertTrue(first === second)
     }
 
+    @Test fun sameVideoInAnotherDeviceLanguageUsesItsOwnCacheEntry() = runTest {
+        val delegate = CountingWatch { page(it) }
+        val repo = CachedWatchRepository(delegate, identity = { 0L })
+        try {
+            YoutubeLanguage.follow(java.util.Locale.JAPAN)
+            val first = repo.watch("a")
+            YoutubeLanguage.follow(java.util.Locale.US)
+            assertTrue(first !== repo.watch("a"))
+            YoutubeLanguage.follow(java.util.Locale.JAPAN)
+            assertTrue(first === repo.watch("a"))
+            assertEquals(listOf("a", "a"), delegate.calls)
+        } finally {
+            YoutubeLanguage.follow(null)
+        }
+    }
+
     @Test fun concurrentReadersShareOneRequest() = runTest {
         val gate = CompletableDeferred<Unit>()
         val delegate = CountingWatch { gate.await(); page(it) }
