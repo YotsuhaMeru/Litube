@@ -16,18 +16,18 @@
   </p>
 </div>
 
-## Echo Show 5 向けの端末言語連動版
+## Echo Show 5 向けの軽量化と動画タイトルの言語設定
 
-このブランチは Litube v4.0.0 を第2世代 Echo Show 5（`cronos`、32ビット ARM）向けに調整したものです。上のダウンロードボタンは開発元の配布ページを開きます。
+`echo-show-5` ブランチでは、Litube v4.0.0 を第2世代 Echo Show 5（`cronos`、32ビット ARM）向けに軽量化し、動画タイトルの言語を端末に合わせています。上のダウンロードボタンは開発元の配布ページを開きます。
 
-- [`echo-show-5`](https://github.com/YotsuhaMeru/Litube/tree/echo-show-5) はホームの画像キャッシュを10 MiBに抑え、低メモリ端末では動画とショートの先読みを省きます。
-- `echo-show-5-ja` は軽量化に加えて、端末の優先言語で動画情報を取得します。端末が日本語なら日本語、英語なら英語のタイトルを優先します。翻訳がない動画では YouTube が返す原題を表示します。外部翻訳サービスへの送信や、タイトル翻訳専用の追加リクエストはありません。
+- ホームの画像キャッシュを10 MiBに抑え、低メモリ端末では動画とショートの先読みを省きます。
+- 端末が日本語なら日本語、英語なら英語のタイトルを優先します。翻訳がない動画では YouTube が返す原題を表示します。外部翻訳サービスへの送信や、タイトル翻訳専用の追加リクエストはありません。
 
 アプリの画面表示に別の言語を指定しても、動画タイトルは端末の言語に従います。起動時と [Android の設定変更時](https://developer.android.com/reference/android/app/Application#onConfigurationChanged(android.content.res.Configuration)) に言語を読み取ります。地域やログイン状態を維持し、ホームと再生ページのキャッシュを言語別に管理します。
 
 日本語と英語以外では、一部の公開カテゴリ一覧と検索フィルターの取得に英語を使います。検索結果、おすすめ、再生ページには端末の言語を指定します。
 
-どちらもアプリ名は `Litube ES5`、パッケージは `com.hhst.litube.cronos` です。公式版と併用できます。ES5 版同士を上書きする場合は同じ鍵で署名してください。元のタイトルを指定する設定や DeArrow のタイトル置換を有効にすると、表示が変わることがあります。
+アプリ名は `Litube ES5`、パッケージは `com.hhst.litube.cronos` です。公式版と併用できます。既存の ES5 版を上書きする場合は同じ鍵で署名してください。元のタイトルを指定する設定や DeArrow のタイトル置換を有効にすると、表示が変わることがあります。
 
 JDK 21 と Android SDK 36 を用意し、Windows では `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` を実行します。署名前の APK は `app/build/outputs/apk/release/` に出力されます。署名鍵は各自で管理してください。
 
