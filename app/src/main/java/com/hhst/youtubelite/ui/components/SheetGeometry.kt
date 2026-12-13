@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 
 /** Window coordinates, shared by the watch host and sheets launched in another activity. */
 interface WatchSheetHost {
@@ -28,6 +29,19 @@ fun Context.watchSheetHost(): WatchSheetHost? {
 
 val LocalSheetPlayerBottomFraction = staticCompositionLocalOf { 0f }
 
+/** Leave the video unobscured when two actions and the sheet handle fit below it. */
+internal object WatchSheetLayout {
+    private const val MinimumHeight = 144f
+
+    fun heightDp(viewport: Float, spaceBelowPlayer: Float): Float = when {
+        viewport <= 0f -> 0f
+        spaceBelowPlayer >= MinimumHeight -> minOf(viewport, spaceBelowPlayer)
+        // A landscape player can end just above the navigation bar. Overlay the
+        // picture instead of limiting the entire scrollable menu to a few pixels.
+        else -> (viewport * 0.8f).coerceAtLeast(MinimumHeight).coerceAtMost(viewport)
+    }
+}
+
 /** Size the entire sheet, including its handle and system bottom inset. */
 @Composable
 fun Modifier.watchSheetHeight(): Modifier {
@@ -36,7 +50,8 @@ fun Modifier.watchSheetHeight(): Modifier {
         it.sheetPlayerBottomPx.toFloat() / it.sheetWindowHeightPx.coerceAtLeast(1)
     } ?: LocalSheetPlayerBottomFraction.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    return if (fraction > 0f && fraction < 1f) {
-        height(with(LocalDensity.current) { (windowHeight * (1f - fraction)).toDp() })
+    return if (fraction > 0f && windowHeight > 0) {
+        val viewport = windowHeight / LocalDensity.current.density
+        height(WatchSheetLayout.heightDp(viewport, viewport * (1f - fraction)).dp)
     } else this
 }

@@ -68,12 +68,13 @@ fun LiveChatPanel(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth.value
         val height = maxHeight.value
-        PanelTransition(fromBottom = !WatchLayout.sidebar(width, height), onDismiss = onClose) { panelMotion, close ->
-        if (WatchLayout.sidebar(width, height)) {
+        val railWidth = WatchLayout.watchPanelWidth(width, height)
+        PanelTransition(fromBottom = railWidth == null, onDismiss = onClose) { panelMotion, close ->
+        if (railWidth != null) {
             Row(Modifier.fillMaxSize().testTag("live-chat-rail")) {
                 Spacer(Modifier.weight(1f).fillMaxHeight())
                 LiveChatSurface(state, onAction, close, compact = false, listState = listState,
-                    modifier = Modifier.width(WatchLayout.sidebarWidth(width).dp).fillMaxHeight()
+                    modifier = Modifier.width(railWidth.dp).fillMaxHeight()
                         .padding(top = WatchLayout.TopBarHeight.dp).then(panelMotion))
             }
         } else {

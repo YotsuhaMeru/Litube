@@ -139,6 +139,13 @@ class SharedInteractionAndroidTest {
         assertEquals("Long menus stop at the player boundary", viewport.bottom - 160f, sheet.top, 1f)
         compose.onNodeWithTag("action-19").performScrollTo().assertIsDisplayed()
 
+        // A player that touches the navigation bar must not collapse the menu.
+        compose.runOnIdle { availableHeight = 22 }
+        val overVideo = compose.onNodeWithTag("video-menu").fetchSemanticsNode().boundsInRoot
+        assertTrue(overVideo.height >= 144f)
+        compose.onNodeWithTag("action-0").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("action-19").performScrollTo().assertIsDisplayed()
+
         // Replacing a long menu must not retain its expanded height or scroll position.
         compose.runOnIdle { availableHeight = 420; rowCount = 1 }
         compose.onNodeWithTag("action-0").assertIsDisplayed()

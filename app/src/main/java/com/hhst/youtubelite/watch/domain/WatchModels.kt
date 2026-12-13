@@ -250,6 +250,21 @@ object WatchLayout {
 
     fun playerHeight(width: Float, height: Float): Float = columnWidth(width, height) * 9f / 16f
 
+    /**
+     * A short landscape window can be entirely covered by the touch surface of
+     * the video. Reserve a separate scrolling column for details in that case.
+     * At 640 dp even the narrowest layout leaves 352 dp for playback controls.
+     */
+    fun detailsPaneWidth(width: Float, height: Float): Float? {
+        if (width < 640f || height <= 0f || width <= height ||
+            height >= playerHeight(width, height) + 96f) return null
+        return (width * 0.4f).coerceIn(288f, SidebarWideWidth)
+    }
+
+    /** Match the exact column that a comment or live-chat panel replaces. */
+    fun watchPanelWidth(width: Float, height: Float): Float? =
+        detailsPaneWidth(width, height) ?: if (sidebar(width, height)) sidebarWidth(width) else null
+
     /** `cols = floor((width − 16) / 250)` → 2 for 550–750, 3 for ≥780. */
     fun gridColumns(width: Float): Int = floor((width - 16f) / 250f).toInt().coerceAtLeast(1)
 

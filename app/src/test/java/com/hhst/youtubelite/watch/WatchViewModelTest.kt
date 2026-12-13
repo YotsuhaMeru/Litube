@@ -527,6 +527,27 @@ class WatchViewModelTest {
         assertEquals(WatchRelatedVariant.List, WatchLayout.relatedVariant(528f, 300f))
     }
 
+    @Test fun shortLandscapeKeepsControlsAndDetailsInSeparateColumns() {
+        // Echo Show 5 at 195 dpi, system bars visible, and during inset changes.
+        for ((width, height) in listOf(787f to 353f, 788f to 394f, 844f to 342f, 960f to 432f, 640f to 320f)) {
+            val pane = requireNotNull(WatchLayout.detailsPaneWidth(width, height))
+            assertTrue(pane >= 288f)
+            assertTrue(width - pane >= 352f)
+            assertEquals(pane, requireNotNull(WatchLayout.watchPanelWidth(width, height)), 0.01f)
+        }
+        assertEquals(314.8f, requireNotNull(WatchLayout.detailsPaneWidth(787f, 353f)), 0.01f)
+    }
+
+    @Test fun watchPanelsKeepExistingPhoneAndTabletLayoutsWhenTheyFit() {
+        for ((width, height) in listOf(390f to 775f, 620f to 342f, 840f to 725f, 0f to 0f, 787f to 0f)) {
+            assertNull(WatchLayout.detailsPaneWidth(width, height))
+            assertNull(WatchLayout.watchPanelWidth(width, height))
+        }
+        assertNull(WatchLayout.detailsPaneWidth(931f, 744f))
+        assertEquals(256f, requireNotNull(WatchLayout.watchPanelWidth(931f, 744f)), 0.01f)
+        assertEquals(500f, requireNotNull(WatchLayout.watchPanelWidth(1280f, 725f)), 0.01f)
+    }
+
     @Test fun playerAndColumnFollowTheBreakpointMatrix() {
         // Phone / grid / stacked: the player is fixed at the column's 16:9.
         assertEquals(390f, WatchLayout.columnWidth(390f, 775f), 0.01f)

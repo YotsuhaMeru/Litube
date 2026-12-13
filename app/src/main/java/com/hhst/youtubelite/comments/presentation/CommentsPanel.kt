@@ -91,6 +91,7 @@ fun CommentsPanel(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     sheetTopOverride: Float? = null,
+    onWatchPage: Boolean = false,
 ) {
     var listIdentity by remember(listState) { mutableStateOf(state.target to state.sort) }
     LaunchedEffect(listState, state.target, state.sort) {
@@ -104,7 +105,9 @@ fun CommentsPanel(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth.value
         val height = maxHeight.value
-        if (WatchLayout.sidebar(width, height)) {
+        val railWidth = if (onWatchPage) WatchLayout.watchPanelWidth(width, height)
+            else WatchLayout.sidebarWidth(width).takeIf { WatchLayout.sidebar(width, height) }
+        if (railWidth != null) {
             com.hhst.youtubelite.ui.design.PanelTransition(fromBottom = false, onDismiss = onClose,
                 backEnabled = state.overlay == CommentsOverlay.None) { panelMotion, close ->
             Row(Modifier.fillMaxSize().testTag("comments-rail")) {
@@ -115,10 +118,10 @@ fun CommentsPanel(
                     commentCount = commentCount,
                     onAction = onAction,
                     onClose = close,
-                    panelWidth = WatchLayout.sidebarWidth(width),
+                    panelWidth = railWidth,
                     compact = false,
                     listState = listState,
-                    modifier = Modifier.width(WatchLayout.sidebarWidth(width).dp).fillMaxHeight()
+                    modifier = Modifier.width(railWidth.dp).fillMaxHeight()
                         .padding(top = WatchLayout.TopBarHeight.dp).then(panelMotion),
                 )
             }

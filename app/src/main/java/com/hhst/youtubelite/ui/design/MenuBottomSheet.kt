@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import com.hhst.youtubelite.ui.components.watchSheetHost
+import com.hhst.youtubelite.ui.components.WatchSheetLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
@@ -137,12 +138,11 @@ fun MenuBottomSheet(
     )
     val watchHost = LocalContext.current.watchSheetHost()
     var containerBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val localDensity = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { containerBottom = it.boundsInWindow().bottom },
         contentAlignment = Alignment.BottomCenter) {
         val playerBottom = watchHost?.sheetPlayerBottomPx ?: 0
-        val watchHeight = if (playerBottom > 0 && containerBottom > playerBottom)
-            with(localDensity) { (containerBottom - playerBottom).toDp() } else null
+        val watchHeight = if (playerBottom > 0 && containerBottom > 0f)
+            WatchSheetLayout.heightDp(maxHeight.value, (containerBottom - playerBottom) / density).dp else null
         Column(
             Modifier.heightIn(max = watchHeight?.coerceAtMost(maxHeight) ?: maxHeight)
                 .then(if (fillWatchHeight && watchHeight != null) Modifier.height(watchHeight) else Modifier)

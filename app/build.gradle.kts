@@ -33,8 +33,8 @@ android {
         ndk { abiFilters += "armeabi-v7a" }
         minSdk = 24
         targetSdk = 36
-        versionCode = 400
-        versionName = "4.0.0-es5-ja"
+        versionCode = 401
+        versionName = "4.0.0-es5-ja.1"
         buildConfigField("String", "DIAGNOSTIC_BUILD_ID", "\"$diagnosticBuildId\"")
         buildConfigField("String", "DIAGNOSTIC_DEPENDENCIES", "\"Media3=${libs.versions.media3.get()};OkHttp=${libs.versions.okhttp.get()};kotlinx-serialization=${libs.versions.kotlinxSerialization.get()};UPnPCast=${libs.versions.upnpcast.get()};MSC=${libs.versions.msc.get()}\"")
         testInstrumentationRunner = "com.hhst.youtubelite.ContentTestRunner"

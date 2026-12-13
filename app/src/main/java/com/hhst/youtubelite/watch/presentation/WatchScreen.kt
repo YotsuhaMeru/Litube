@@ -78,6 +78,7 @@ fun WatchScreen(
 ) {
     val showPlayer = !fullscreen || keepPlayerSlotInFullscreen
     val mainScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
+    val detailsScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     val sidebarMainScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     val compactRelatedScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     val wideRelatedScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
@@ -95,8 +96,31 @@ fun WatchScreen(
                 val columnWidth = WatchLayout.columnWidth(width, height)
                 val playerHeight = WatchLayout.playerHeight(width, height)
                 val pinned = WatchLayout.pinnedPlayer(width, height)
+                val detailsWidth = WatchLayout.detailsPaneWidth(width, height)
 
-                if (sidebarMode) {
+                if (detailsWidth != null) {
+                    // The media surface owns gestures only in its column. Keep the
+                    // slot stable while the list scrolls or a comment thread opens.
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black)) {
+                            if (showPlayer) playerSlot(Modifier.fillMaxSize().testTag("watch-player-slot"))
+                        }
+                        WatchMainBody(
+                            state = state,
+                            scroll = detailsScroll,
+                            viewportWidth = detailsWidth,
+                            viewportHeight = height,
+                            playerHeight = 0f,
+                            pinned = true,
+                            includeRelated = true,
+                            showPlayer = false,
+                            playerSlot = playerSlot,
+                            onAction = onAction,
+                            modifier = Modifier.width(detailsWidth.dp).fillMaxHeight().testTag("watch-details-pane")
+                                .then(if (sidebarCovered) Modifier.clearAndSetSemantics {} else Modifier),
+                        )
+                    }
+                } else if (sidebarMode) {
                     Row(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
                             WatchMainBody(
@@ -247,7 +271,7 @@ private fun WatchMainBody(
     val relatedRows = remember(related, columns) { related.chunked(columns) }
     Box(modifier.fillMaxSize().clipToBounds()) {
     LazyColumn(Modifier.fillMaxSize().testTag("watch-scroll"), state = scroll) {
-        item("player") { Spacer(Modifier.height(playerHeight.dp)) }
+        if (playerHeight > 0f) item("player") { Spacer(Modifier.height(playerHeight.dp)) }
         when (val content = state.content) {
             WatchContent.Loading -> item("loading") {
                 val known = state.provisional
@@ -260,7 +284,7 @@ private fun WatchMainBody(
                     modifier = Modifier.testTag("watch-verification")) else WatchError(onAction)
             }
             is WatchContent.Ready -> {
-                item("metadata") { WatchMetadata(content.page.video, state, onAction) }
+                item("metadata") { WatchMetadata(content.page.video, state, onAction, besidePlayer = playerHeight == 0f) }
                 item("comments") { WatchComments(content.page.video, onAction) }
                 if (includeRelated) {
                     val grid = columns > 1
@@ -433,16 +457,38 @@ private fun WatchError(onAction: (WatchAction) -> Unit) {
 }
 
 @Composable
-private fun WatchMetadata(video: WatchVideo, state: WatchUiState, onAction: (WatchAction) -> Unit) {
+private fun WatchMetadata(
+    video: WatchVideo,
+    state: WatchUiState,
+    onAction: (WatchAction) -> Unit,
+    besidePlayer: Boolean,
+) {
     val motionScale = LocalMotionScale.current
     Column(Modifier.fillMaxWidth().testTag("watch-metadata")) {
         Column(Modifier.padding(horizontal = 3.dp)) {
             Column(
                 Modifier.padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 5.dp),
             ) {
-                WatchTitle(rememberDeArrowTitle(video.id, video.title))
+                val title = rememberDeArrowTitle(video.id, video.title)
+                if (besidePlayer) {
+                    // The last item in a scrolling metadata row may be off screen.
+                    // Keep the title and its toggle together as a single touch target.
+                    val toggleLabel = if (state.descriptionExpanded) R.string.ui_show_less else R.string.ui_show_more
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("watch-more")
+                            .clickable(role = Role.Button, onClickLabel = stringResource(toggleLabel)) {
+                                onAction(WatchAction.ToggleDescription)
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppText(title, Modifier.weight(1f).testTag("watch-title"), size = 16, line = 21,
+                            weight = FontWeight.Bold, maxLines = if (state.descriptionExpanded) Int.MAX_VALUE else 2)
+                        AppIcon(AppIcon.ChevronDown, Modifier.size(32.dp).appDescription(toggleLabel)
+                            .graphicsLayer { rotationZ = if (state.descriptionExpanded) 180f else 0f })
+                    }
+                } else WatchTitle(title)
                 Spacer(Modifier.height(6.dp))
-                WatchMetaRow(video, state, onAction)
+                WatchMetaRow(video, state, onAction, showToggle = !besidePlayer)
                 androidx.compose.animation.AnimatedVisibility(state.descriptionExpanded,
                     enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(motionDuration(AppMotion.ExpandMs, motionScale))),
                     exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(motionDuration(AppMotion.CollapseMs, motionScale)))) {
@@ -482,7 +528,7 @@ private fun WatchTitle(title: String) {
 }
 
 @Composable
-private fun WatchMetaRow(video: WatchVideo, state: WatchUiState, onAction: (WatchAction) -> Unit) {
+private fun WatchMetaRow(video: WatchVideo, state: WatchUiState, onAction: (WatchAction) -> Unit, showToggle: Boolean) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 18.dp).horizontalScroll(rememberScrollState()).testTag("watch-meta"),
         verticalAlignment = Alignment.CenterVertically,
@@ -495,7 +541,7 @@ private fun WatchMetaRow(video: WatchVideo, state: WatchUiState, onAction: (Watc
         if (video.handle.isNotBlank()) AppText(video.handle, Modifier.padding(end = 8.dp), size = 12, line = 18, weight = FontWeight.Medium)
         if (video.views.isNotBlank()) AppText(video.views, Modifier.padding(end = 8.dp), size = 12, line = 18, color = DesignTokens.Secondary)
         if (!video.live && video.age.isNotBlank()) AppText(video.age, Modifier.padding(end = 8.dp), size = 12, line = 18, color = DesignTokens.Secondary)
-        AppText(
+        if (showToggle) AppText(
             stringResource(R.string.ui_more),
             Modifier.testTag("watch-more").appDescription(if (state.descriptionExpanded) R.string.ui_show_less else R.string.ui_show_more).clickable(role = Role.Button) { onAction(WatchAction.ToggleDescription) },
             size = 12,

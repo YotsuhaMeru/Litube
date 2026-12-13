@@ -452,6 +452,8 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
                     state.commentsOpen && !fullscreen && commentsState.overlay != CommentsOverlay.None ->
                         commentsViewModel.onAction(CommentAction.CloseMenu)
                     state.commentsOpen && !fullscreen -> closeComments()
+                    state.descriptionExpanded && !fullscreen && !playerState.locked ->
+                        watchViewModel.onAction(WatchAction.ToggleDescription)
                     else -> when (PlayerUi.nextBackStep(playerState.locked, fullscreen)) {
                         PlayerUi.BackStep.Unlock -> playerViewModel.setLocked(false)
                         PlayerUi.BackStep.ExitFullscreen -> playerViewModel.setFullscreen(false)
@@ -524,7 +526,9 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
                 // that slot and fullscreen, so a mode switch keeps the
                 // composition, the SurfaceView and the prepared media.
                 val playerSlotBounds = remember { mutableStateOf<Rect?>(null) }
-                val panelsCover = state.searchOpen || state.commentsOpen ||
+                val commentsOverPlayer = state.commentsOpen &&
+                    (playerSlotBounds.value?.width ?: Float.MAX_VALUE) >= window.decorView.width - 1f
+                val panelsCover = state.searchOpen || commentsOverPlayer ||
                     state.overlay is WatchOverlay.ItemMenu || state.overlay is WatchOverlay.Save ||
                     state.overlay is WatchOverlay.Feedback
                 BoxWithConstraints(Modifier.fillMaxSize()
@@ -533,7 +537,7 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
                     .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
                     val hideWatchControls = state.searchOpen || state.overlay is WatchOverlay.ItemMenu ||
                         state.overlay is WatchOverlay.Save || state.overlay is WatchOverlay.Feedback ||
-                        (state.commentsOpen && !fullscreen && !WatchLayout.sidebar(maxWidth.value, maxHeight.value))
+                        (state.commentsOpen && !fullscreen && WatchLayout.watchPanelWidth(maxWidth.value, maxHeight.value) == null)
                     WatchScreen(
                         state = state,
                         onAction = watchViewModel::onAction,
@@ -664,6 +668,7 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
                                 onAction = commentsViewModel::onAction,
                                 onClose = closeComments,
                                 listState = commentsListState,
+                                onWatchPage = true,
                             )
                         }
                     }

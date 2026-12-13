@@ -198,12 +198,30 @@ class WatchScreenshotAndroidTest {
         assertEquals(firstRowBottom, third.top, 0.6f)
     }
 
+    @Test fun compactLandscapeKeepsDetailsAndCommentsReachableBesideThePicture() {
+        val actions = mutableListOf<WatchAction>()
+        compose.setContent { Viewport(787, 353) { RenderScreen(contentOf("content")) { actions += it } } }
+        val picture = bounds("watch-player-slot")
+        val details = bounds("watch-details-pane")
+        assertEquals(472f, picture.width, 1f)
+        assertEquals(353f, picture.height, 1f)
+        assertEquals(picture.right, details.left, 1f)
+        assertTrue(bounds("watch-more").height >= 48f)
+        compose.onNodeWithTag("watch-more").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("watch-comments-card").assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(WatchAction.ToggleDescription, WatchAction.OpenComments("bunny")), actions)
+        }
+        scrollToCard("watch-thumb-harbour")
+        assertEquals(picture, bounds("watch-player-slot"))
+    }
+
     @Test fun listRelatedRowsUseTheWideShortCover() {
-        compose.setContent { Viewport(844, 342) { RenderScreen(contentOf("content")) } }
+        compose.setContent { Viewport(620, 342) { RenderScreen(contentOf("content")) } }
         val player = bounds("watch-player-slot")
         assertEquals(0f, player.left, 0.5f)
         assertEquals(0f, player.top, 0.5f)
-        assertEquals(844f, player.width, 0.5f)
+        assertEquals(620f, player.width, 0.5f)
         // Wide-short player scrolls with content, so the window clips its tall box.
         assertEquals(342f, player.bottom, 0.5f)
         scrollToCard("watch-thumb-harbour")
