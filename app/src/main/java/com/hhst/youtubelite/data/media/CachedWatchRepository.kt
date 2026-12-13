@@ -31,6 +31,10 @@ class CachedWatchRepository(
 
     override suspend fun watch(videoId: String): WatchPage = read(videoId, fresh = false)
     override suspend fun watchFresh(videoId: String): WatchPage = read(videoId, fresh = true)
+    override suspend fun description(videoId: String, sessionGeneration: Long): String {
+        val key = Key(identity(), videoId, YoutubeLanguage.current)
+        return delegate.description(videoId, sessionGeneration).also { checkIdentity(key) }
+    }
     override suspend fun menu(video: com.hhst.youtubelite.watch.domain.WatchRelated) = delegate.menu(video)
     override suspend fun feedback(video: com.hhst.youtubelite.watch.domain.WatchRelated, action: com.hhst.youtubelite.watch.domain.WatchVideoMenuAction) {
         delegate.feedback(video, action)

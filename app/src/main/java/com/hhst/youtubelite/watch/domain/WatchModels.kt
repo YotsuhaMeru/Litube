@@ -33,6 +33,7 @@ data class WatchVideo(
 
 data class WatchComment(val author: String, val text: String, val artwork: String)
 enum class WatchCommentsStatus { Loading, Ready, Empty, Disabled, Failed }
+enum class DescriptionLookup { Idle, Loading, Empty, Failed }
 
 data class WatchRelated(
     val id: String,
@@ -60,6 +61,8 @@ interface WatchRepository {
     suspend fun watch(videoId: String): WatchPage
     /** A read that must bypass any caching layer (explicit user retry). */
     suspend fun watchFresh(videoId: String): WatchPage = watch(videoId)
+    /** Read the missing description only when the user opens the details. */
+    suspend fun description(videoId: String, sessionGeneration: Long): String = ""
     suspend fun next(videoId: String, cursor: String): RelatedPage = RelatedPage(emptyList(), null)
     suspend fun menu(video: WatchRelated): WatchRelated = video
     suspend fun feedback(video: WatchRelated, action: WatchVideoMenuAction): Unit = throw UnsupportedOperationException()
@@ -90,6 +93,7 @@ data class WatchUiState(
     val provisional: WatchProvisional? = null,
     /** Set when the page read came back as a `/sorry` traffic challenge. */
     val verification: com.hhst.youtubelite.core.VerificationRequired? = null,
+    val descriptionLookup: DescriptionLookup = DescriptionLookup.Idle,
 ) {
     val searchOpen: Boolean get() = overlay == WatchOverlay.Search
 }
@@ -174,6 +178,7 @@ sealed interface WatchAction {
     data object Retry : WatchAction
     data object LoadRelated : WatchAction
     data object ToggleDescription : WatchAction
+    data object RetryDescription : WatchAction
     data class SeekToTimestamp(val seconds: Long) : WatchAction
     data class OpenDescriptionLink(val url: String) : WatchAction
     data object OpenSearch : WatchAction

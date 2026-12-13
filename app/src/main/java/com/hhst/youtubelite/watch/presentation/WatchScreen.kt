@@ -493,13 +493,28 @@ private fun WatchMetadata(
                     enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(motionDuration(AppMotion.ExpandMs, motionScale))),
                     exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(motionDuration(AppMotion.CollapseMs, motionScale)))) {
                     Column {
-                    Spacer(Modifier.height(12.dp))
-                    WatchDescription(
-                        video.description,
-                        onTimestamp = { onAction(WatchAction.SeekToTimestamp(it)) },
-                        onLink = { onAction(WatchAction.OpenDescriptionLink(it)) },
-                        modifier = Modifier.fillMaxWidth().testTag("watch-description"),
-                    )
+                        Spacer(Modifier.height(12.dp))
+                        val body = Modifier.fillMaxWidth().testTag("watch-description")
+                        when {
+                            video.description.isNotBlank() -> WatchDescription(
+                                video.description,
+                                onTimestamp = { onAction(WatchAction.SeekToTimestamp(it)) },
+                                onLink = { onAction(WatchAction.OpenDescriptionLink(it)) },
+                                modifier = body,
+                            )
+                            state.descriptionLookup == DescriptionLookup.Failed -> AppText(
+                                stringResource(R.string.ui_something_went_wrong_tap_to_retry),
+                                body.clickable(role = Role.Button) { onAction(WatchAction.RetryDescription) }
+                                    .padding(vertical = 14.dp),
+                                size = 14, line = 20, color = DesignTokens.Link,
+                            )
+                            else -> {
+                                AppText(stringResource(R.string.video_description), size = 14, line = 20, weight = FontWeight.Medium)
+                                val label = if (state.descriptionLookup == DescriptionLookup.Loading)
+                                    R.string.ui_loading else R.string.info_unavailable
+                                AppText(stringResource(label), body, size = 14, line = 20, color = DesignTokens.Secondary)
+                            }
+                        }
                     }
                 }
             }

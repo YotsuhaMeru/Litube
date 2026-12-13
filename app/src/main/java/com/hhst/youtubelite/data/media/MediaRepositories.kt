@@ -18,6 +18,18 @@ class MediaWatchRepository(private val client: MediaClient,
     override suspend fun watch(videoId: String): AppWatchPage = readWatch(videoId, fresh = false)
     override suspend fun watchFresh(videoId: String): AppWatchPage = readWatch(videoId, fresh = true)
 
+    // Signed-in TV responses can omit the description from both /next and /player.
+    // Only use the localized text from WEB, never its recommendations or viewer state.
+    override suspend fun description(videoId: String, sessionGeneration: Long): String =
+        client.readBackground { context, http ->
+            if (context.generation != sessionGeneration) throw kotlinx.coroutines.CancellationException("Session changed")
+            if (!context.signedIn) return@readBackground "" // Already read the public WEB page.
+            val page = loadWatch(videoId, context.anonymous(), http = http).requireValue()
+            if (page.videoId != videoId || page.title.isNullOrBlank() && page.description.isNullOrBlank())
+                throw MediaException(RequestError(RequestFailure.PARSE, "missing_video_details"))
+            page.description.orEmpty()
+        }
+
     private suspend fun readWatch(videoId: String, fresh: Boolean): AppWatchPage {
         val (page, initialDetails) = client.readTogether(
             { context, http ->

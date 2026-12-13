@@ -103,6 +103,38 @@ class MediaWatchRepositoryTest {
 
     private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
+    @Test fun missingDescriptionUsesOnlyLocalizedWebTextForTheCurrentVideo() = runBlocking {
+        val requests = mutableListOf<okhttp3.Request>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests += request
+            val id = if (requests.size == 1) "bunny" else "different"
+            val body = """{"videoDetails":{"videoId":"$id","title":"Public","shortDescription":"動画の概要"}}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val repository = MediaWatchRepository(MediaClient(http) {
+            RequestContext(accessToken = "test", language = "ja", region = "JP", generation = 7)
+        })
+        assertEquals("動画の概要", repository.description("bunny", 7))
+        val request = requests.single()
+        assertTrue(request.url.encodedPath.endsWith("/next"))
+        assertNull(request.header("Authorization"))
+        val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+        assertTrue(body.contains(""""clientName":"WEB""""))
+        assertTrue(body.contains(""""hl":"ja""""))
+        assertTrue(body.contains(""""gl":"JP""""))
+        assertTrue(runCatching { repository.description("bunny", 7) }.exceptionOrNull() is MediaException)
+        assertTrue(runCatching { repository.description("bunny", 6) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(2, requests.size)
+    }
+
+    @Test fun missingDescriptionDoesNotRepeatTheSameAnonymousRead() = runBlocking {
+        val (repository, calls, _, _) = routedClient(emptyMap())
+        assertEquals("", repository.description("bunny", 7))
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun theWatchPageCombinesBothReadsOnTheOneSession() = runBlocking {
         val (repository, calls, visitors, _) = routedClient(mapOf("/next" to (200 to nextPage), "/player" to (200 to playerDetails)))
         val page = repository.watch("bunny")

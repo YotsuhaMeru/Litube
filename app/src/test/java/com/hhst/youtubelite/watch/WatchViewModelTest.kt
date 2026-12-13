@@ -474,6 +474,93 @@ class WatchViewModelTest {
         assertNull(withTimeoutOrNull(1) { vm.navigationRequests.first() })
     }
 
+    private fun withDescription(initial: String = "", read: suspend (String) -> String) = object : WatchRepository {
+        override suspend fun watch(videoId: String): WatchPage {
+            val page = FixtureWatchRepository.samplePage(videoId)
+            return page.copy(video = page.video.copy(sessionGeneration = 7, description = initial))
+        }
+        override suspend fun description(videoId: String, sessionGeneration: Long): String {
+            assertEquals(7L, sessionGeneration)
+            return read(videoId)
+        }
+    }
+
+    @Test fun missingDescriptionLoadsOnDemandOnceAndKeepsNewComments() = runTest {
+        val pending = kotlinx.coroutines.CompletableDeferred<String>()
+        val reads = mutableListOf<String>()
+        val vm = WatchViewModel(withDescription { reads += it; pending.await() }, SavedStateHandle(), "bunny")
+        advanceUntilIdle()
+        assertTrue(reads.isEmpty())
+        vm.onAction(WatchAction.ToggleDescription)
+        runCurrent()
+        assertEquals(DescriptionLookup.Loading, vm.uiState.value.descriptionLookup)
+        vm.onAction(WatchAction.ToggleDescription)
+        vm.onAction(WatchAction.ToggleDescription)
+        val preview = WatchComment("name", "new", "")
+        vm.updateCommentsPreview("bunny", WatchCommentsStatus.Ready, "17", preview)
+        pending.complete("概要の本文")
+        advanceUntilIdle()
+        vm.onAction(WatchAction.ToggleDescription)
+        vm.onAction(WatchAction.ToggleDescription)
+        advanceUntilIdle()
+        val page = (vm.uiState.value.content as WatchContent.Ready).page
+        assertEquals("概要の本文", page.video.description)
+        assertEquals(preview, page.video.topComment)
+        assertEquals(listOf("bunny"), reads)
+    }
+
+    @Test fun existingDescriptionNeedsNoSupplement() = runTest {
+        var reads = 0
+        val vm = WatchViewModel(withDescription("original") { reads++; "extra" }, SavedStateHandle(), "bunny")
+        advanceUntilIdle()
+        vm.onAction(WatchAction.ToggleDescription)
+        advanceUntilIdle()
+        assertEquals(0, reads)
+        assertEquals("original", (vm.uiState.value.content as WatchContent.Ready).page.video.description)
+    }
+
+    @Test fun missingDescriptionRetriesWithoutReloadingTheVideoAndRemembersAnEmptyResult() = runTest {
+        var reads = 0
+        val repo = withDescription { if (++reads == 1) throw java.io.IOException() else "" }
+        val vm = WatchViewModel(repo, SavedStateHandle(mapOf("descriptionExpanded" to true)), "bunny")
+        advanceUntilIdle()
+        assertEquals(DescriptionLookup.Failed, vm.uiState.value.descriptionLookup)
+        assertTrue(vm.uiState.value.content is WatchContent.Ready)
+        vm.onAction(WatchAction.RetryDescription)
+        advanceUntilIdle()
+        assertEquals(DescriptionLookup.Empty, vm.uiState.value.descriptionLookup)
+        vm.onAction(WatchAction.ToggleDescription)
+        vm.onAction(WatchAction.ToggleDescription)
+        advanceUntilIdle()
+        assertEquals(2, reads)
+    }
+
+    @Test fun missingDescriptionFollowsLanguageAndCancelsOnVideoChange() = runTest {
+        val language = kotlinx.coroutines.CompletableDeferred<String>()
+        val reads = mutableListOf<String>()
+        val repo = withDescription { id ->
+            reads += id
+            if (reads.size == 1) "English" else language.await()
+        }
+        val vm = WatchViewModel(repo, SavedStateHandle(), "first")
+        vm.updateLanguage("en")
+        advanceUntilIdle()
+        vm.onAction(WatchAction.ToggleDescription)
+        advanceUntilIdle()
+        assertEquals("English", (vm.uiState.value.content as WatchContent.Ready).page.video.description)
+        vm.updateLanguage("ja")
+        runCurrent()
+        assertEquals(DescriptionLookup.Loading, vm.uiState.value.descriptionLookup)
+        vm.selectVideo("second")
+        language.complete("前の動画")
+        advanceUntilIdle()
+        val current = (vm.uiState.value.content as WatchContent.Ready).page.video
+        assertEquals("second", current.id)
+        assertEquals("", current.description)
+        assertFalse(vm.uiState.value.descriptionExpanded)
+        assertEquals(listOf("first", "first"), reads)
+    }
+
     @Test fun descriptionExpansionPersistsThroughSavedState() {
         val handle = SavedStateHandle()
         val vm = WatchViewModel(FixtureWatchRepository(), handle, "bunny")

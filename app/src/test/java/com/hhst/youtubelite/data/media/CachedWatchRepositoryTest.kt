@@ -42,6 +42,21 @@ class CachedWatchRepositoryTest {
         }
     }
 
+    @Test fun missingDescriptionCannotCrossAnIdentityChange() = runTest {
+        var generation = 1L
+        val delegate = object : WatchRepository {
+            override suspend fun watch(videoId: String) = page(videoId)
+            override suspend fun description(videoId: String, sessionGeneration: Long): String {
+                assertEquals("a", videoId)
+                assertEquals(1L, sessionGeneration)
+                generation++
+                return "stale"
+            }
+        }
+        val repo = CachedWatchRepository(delegate, identity = { generation })
+        assertTrue(runCatching { repo.description("a", 1) }.exceptionOrNull() is CancellationException)
+    }
+
     @Test fun reopeningAVideoServesTheCachedPage() = runTest {
         val delegate = CountingWatch { page(it) }
         val repo = CachedWatchRepository(delegate, identity = { 0L })

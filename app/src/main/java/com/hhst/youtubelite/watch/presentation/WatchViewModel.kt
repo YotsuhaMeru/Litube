@@ -7,6 +7,7 @@ import com.hhst.youtubelite.core.AppNotice
 import com.hhst.youtubelite.core.WriteFeedback
 import com.hhst.youtubelite.core.isTrafficChallenge
 import com.hhst.youtubelite.watch.data.WatchScenario
+import com.hhst.youtubelite.watch.domain.DescriptionLookup
 import com.hhst.youtubelite.watch.domain.SignInRequiredException
 import com.hhst.youtubelite.watch.domain.UnconfirmedActionException
 import com.hhst.youtubelite.watch.domain.VideoActions
@@ -99,6 +100,7 @@ class WatchViewModel(
     private var actionJob: Job? = null
     private var feedbackJob: Job? = null
     private var loadJob: Job? = null
+    private var descriptionJob: Job? = null
     private var relatedJob: Job? = null
     private var avatarJob: Job? = null
     private var menuJob: Job? = null
@@ -220,6 +222,7 @@ class WatchViewModel(
             WatchAction.LoadRelated -> loadRelated()
             WatchAction.VoiceSearch -> navigation.trySend(WatchNavigationRequest.VoiceSearch)
             WatchAction.ToggleDescription -> toggleDescription()
+            WatchAction.RetryDescription -> loadMissingDescription()
             is WatchAction.SeekToTimestamp -> {
                 val video = (uiState.value.content as? WatchContent.Ready)?.page?.video ?: return
                 // A live stream has no fixed timeline: explain instead of seeking.
@@ -651,6 +654,36 @@ class WatchViewModel(
         val expanded = !uiState.value.descriptionExpanded
         savedState["descriptionExpanded"] = expanded
         _state.update { it.copy(descriptionExpanded = expanded) }
+        if (expanded) loadMissingDescription()
+    }
+
+    private fun loadMissingDescription() {
+        val current = _state.value
+        val video = (current.content as? WatchContent.Ready)?.page?.video ?: return
+        val session = video.sessionGeneration ?: return
+        if (!current.descriptionExpanded || video.description.isNotBlank() ||
+            current.descriptionLookup == DescriptionLookup.Loading || current.descriptionLookup == DescriptionLookup.Empty) return
+        val request = generation
+        _state.update { it.copy(descriptionLookup = DescriptionLookup.Loading) }
+        descriptionJob = viewModelScope.launch {
+            try {
+                val text = repository.description(video.id, session)
+                currentCoroutineContext().ensureActive()
+                _state.update { state ->
+                    val ready = state.content as? WatchContent.Ready ?: return@update state
+                    val latest = ready.page.video
+                    if (generation != request || latest.id != video.id || latest.sessionGeneration != session) return@update state
+                    val resolved = latest.description.ifBlank { text }
+                    state.copy(content = ready.copy(page = ready.page.copy(video = latest.copy(description = resolved))),
+                        descriptionLookup = if (resolved.isBlank()) DescriptionLookup.Empty else DescriptionLookup.Idle)
+                }
+            } catch (cancelled: CancellationException) {
+                if (request == generation) _state.update { it.copy(descriptionLookup = DescriptionLookup.Idle) }
+                throw cancelled
+            } catch (_: Exception) {
+                if (request == generation) _state.update { it.copy(descriptionLookup = DescriptionLookup.Failed) }
+            }
+        }
     }
 
     private fun loadRelated() {
@@ -733,13 +766,15 @@ class WatchViewModel(
         val previous = (uiState.value.content as? WatchContent.Ready)?.page?.video
             ?.takeIf { it.id == videoId }
         loadJob?.cancel()
+        descriptionJob?.cancel()
         menuJob?.cancel()
         menuRevision++
         relatedJob?.cancel()
         avatarJob?.cancel()
         consumedCursors.clear()
         val requestGeneration = ++generation
-        _state.update { it.copy(content = WatchContent.Loading, verification = null, relatedLoading = false, relatedFailed = false,
+        _state.update { it.copy(content = WatchContent.Loading, verification = null, descriptionLookup = DescriptionLookup.Idle,
+            relatedLoading = false, relatedFailed = false,
             menuLoading = false, menuFailed = false) }
         loadJob = viewModelScope.launch {
             try {
@@ -764,6 +799,7 @@ class WatchViewModel(
                     )
                     state.copy(content = WatchContent.Ready(page.copy(video = filled)))
                 }
+                if (uiState.value.descriptionExpanded) loadMissingDescription()
                 fillMissingAvatars()
                 updateCounts()
                 (uiState.value.overlay as? WatchOverlay.ItemMenu)?.let { loadMenu(it.videoId) }
